@@ -38,7 +38,6 @@
       "Matching channels to markets gives you more release options. What exclusivity can you offer a theater when households abroad already have digital access?"
     ],
     "scene": {
-      "file": "mulan-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -65,7 +64,6 @@
     "Adaptar cada canal al mercado amplía las opciones de estreno. Queda negociar qué exclusividad recibe una sala si otro país ya tiene acceso digital."
   ],
   "scene": {
-    "file": "mulan-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

@@ -5,7 +5,6 @@ import 'ai.dart';
 import 'cases.dart';
 import 'cover.dart';
 import 'language.dart';
-import 'narration.dart';
 import 'game_style.dart';
 
 class Reader extends StatefulWidget {
@@ -238,12 +237,6 @@ class _ReaderState extends State<Reader> {
                       style: body.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
-                    Narration(
-                      '${c.title}. ${tr("Tu papel", "Your role")}: ${c.playerRole}. ${c.brief} ${tr("Hablarás con", "You will meet")} ${c.role}. ${c.remit} ${c.question}',
-                      title: c.title,
-                      caseId: c.id,
-                      scene: c.scene,
-                    ),
                     if (c.scene case final scene?)
                       Align(
                         alignment: Alignment.centerLeft,
@@ -251,8 +244,8 @@ class _ReaderState extends State<Reader> {
                           icon: const Icon(Icons.notes, size: 18),
                           label: Text(
                             tr(
-                              'Dramatización · Ver guion',
-                              'Dramatization · Read script',
+                              'Leer la conversación',
+                              'Read the conversation',
                             ),
                           ),
                           onPressed: () => showModalBottomSheet<void>(
@@ -280,8 +273,8 @@ class _ReaderState extends State<Reader> {
                                     const SizedBox(height: 8),
                                     Text(
                                       tr(
-                                        'Diálogo ficticio con voces sintéticas, basado en los hechos del caso.',
-                                        'A fictional dialogue with synthetic voices, based on the facts of the case.',
+                                        'Conversación simulada para este caso.',
+                                        'A simulated conversation for this case.',
                                       ),
                                       style: meta,
                                     ),

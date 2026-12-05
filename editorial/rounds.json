@@ -1,0 +1,479 @@
+{
+  "revision": 1,
+  "rounds": [
+    {
+      "id": "thunderbird-next-hire",
+      "date": "2026-12-04",
+      "company": "Thunderbird",
+      "tags": [
+        "tech",
+        "business"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=50764602",
+      "sourceUrl": "https://blog.thunderbird.net/2026/12/our-next-chapter-thunderbird-technologies-corporation/",
+      "es": {
+        "title": "¿Para quién trabajará el próximo fichaje?",
+        "topic": "Correo electrónico",
+        "setup": "Llevas producto en Thunderbird. Hay quien lo instala para reunir buzones de varios proveedores. Ahora también podéis ofrecerle una dirección de correo propia.",
+        "prompt": "Si hoy solo pudieras reforzar un equipo, ¿a cuál mandarías el próximo fichaje?",
+        "clues": [
+          "Las donaciones de usuarios del cliente de correo ayudaron a financiar la contratación de personal.",
+          "El equipo ya ha lanzado Thunderbird en Android y tiene un servicio propio de correo, Thundermail."
+        ],
+        "options": [
+          "Mejorar el cliente para cualquier proveedor",
+          "Invertir en la experiencia del buzón web"
+        ],
+        "reveal": "El 4 de diciembre, la empresa antes llamada MZLA adoptó el nombre Thunderbird Technologies Corporation para reunir sus productos bajo una marca. El anuncio no detalló cómo repartiría las contrataciones.",
+        "debate": "¿Qué mejora notaría antes alguien que lleva años usando el cliente? ¿Qué haría que otra persona eligiera el nuevo buzón?",
+        "hook": "Quien ya tiene correo quiere un cliente mejor. Quien busca dirección necesita un buzón."
+      },
+      "en": {
+        "title": "Who gets the next hire?",
+        "topic": "Email",
+        "setup": "You run product at Thunderbird. Some people install it to manage inboxes from several providers. Now you can offer them an email address of your own.",
+        "prompt": "If you could add one person to one team today, where would you put them?",
+        "clues": [
+          "Donations from people who used the email client helped fund new hires.",
+          "The team has already taken Thunderbird to Android and built its own email service, Thundermail."
+        ],
+        "options": [
+          "Improve the client for any email provider",
+          "Invest in the hosted inbox experience"
+        ],
+        "reveal": "On December 4, MZLA took the name Thunderbird Technologies Corporation to bring its products under one brand. The announcement gave no breakdown of future hires.",
+        "debate": "What would a longtime user notice first? What would persuade someone else to choose the new inbox?",
+        "hook": "Some people need a better app for the inbox they have. Others need an inbox."
+      },
+      "voices": [
+        {
+          "author": "nubinetwork",
+          "url": "https://news.ycombinator.com/item?id=50766269",
+          "es": "Quiere seguir consultando por IMAP el correo que ya tiene, como lleva haciendo veinte años. Contratar otro buzón no le interesa.",
+          "en": "Wants to keep checking an existing mailbox over IMAP, as they have for twenty years. They have no interest in signing up for another inbox."
+        },
+        {
+          "author": "seltzered_",
+          "url": "https://news.ycombinator.com/item?id=50769679",
+          "es": "Sí contrataría el servicio. Prefiere el correo web y pide fiabilidad, filtros y una forma sencilla de poner etiquetas.",
+          "en": "Would sign up for the service. They prefer webmail and want reliable access, incoming mail filters and labels that are easy to apply."
+        }
+      ]
+    },
+    {
+      "id": "eso-night-sky",
+      "date": "2026-11-26",
+      "company": "ESO",
+      "tags": [
+        "science",
+        "society"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=50661224",
+      "sourceUrl": "https://www.eso.org/public/news/eso2614/",
+      "es": {
+        "title": "La raya que atraviesa la galaxia",
+        "topic": "Astronomía",
+        "setup": "Asesoras al Observatorio Europeo Austral. Estados Unidos acaba de autorizar una constelación de hasta un millón de satélites para centros de datos. Una astrónoma quiere saber si podrá seguir buscando galaxias tenues desde tierra.",
+        "prompt": "¿Qué prioridad defenderías para el próximo programa de observación?",
+        "clues": [
+          "Los operadores pueden reducir el brillo de cada satélite. Aun así, muchos objetos poco brillantes pueden dejar trazas en una misma imagen.",
+          "Un telescopio espacial observa desde fuera de la atmósfera. Apostar por él exige financiar y lanzar otro instrumento."
+        ],
+        "options": [
+          "Proteger las observaciones terrestres con límites internacionales",
+          "Invertir antes en más telescopios espaciales"
+        ],
+        "reveal": "El 26 de noviembre, el ESO pidió evaluar el impacto a escala internacional. Sus modelos preveían dificultades para detectar objetos tenues. El millón de satélites tenía autorización de despliegue.",
+        "debate": "Para justificar el gasto, ¿qué observación concreta tendría que salvar tu propuesta?",
+        "hook": "Un satélite puede pasar inadvertido. Con un millón en órbita, ¿qué saldría en la foto de una galaxia?"
+      },
+      "en": {
+        "title": "A streak across a galaxy",
+        "topic": "Astronomy",
+        "setup": "You advise the European Southern Observatory. US regulators have just approved a constellation of up to a million data-center satellites. An astronomer wants to know whether she can keep looking for faint galaxies from Earth.",
+        "prompt": "Which priority would you defend for the next observing program?",
+        "clues": [
+          "Operators can make each satellite dimmer. Even so, many faint objects can leave trails in the same image.",
+          "A space telescope observes from outside the atmosphere. Betting on it means funding and launching another instrument."
+        ],
+        "options": [
+          "Protect ground observations through international limits",
+          "Put more money into space telescopes first"
+        ],
+        "reveal": "On November 26, ESO called for an international assessment. Its analysis projected problems detecting faint targets. Approval covered a future constellation of up to a million satellites.",
+        "debate": "Which specific observation would your proposal need to save to justify the cost?",
+        "hook": "One satellite is easy to miss. A million can change the picture of a distant galaxy."
+      },
+      "voices": [
+        {
+          "author": "modeless",
+          "url": "https://news.ycombinator.com/item?id=50662923",
+          "es": "Propone aprovechar los lanzamientos más baratos para poner grandes telescopios en órbita.",
+          "en": "Sees an opportunity for astronomy. If launch costs come down, they would use those savings to put large telescopes into orbit."
+        },
+        {
+          "author": "jazzyjackson",
+          "url": "https://news.ycombinator.com/item?id=50663073",
+          "es": "Recuerda haber visto trenes de satélites recién lanzados. Señala que las constelaciones se reponen y que conservar un cielo oscuro también tiene valor para quien lo mira a simple vista.",
+          "en": "Recalls seeing trains of newly launched satellites. They point out that constellations need replenishing and value a dark sky for people looking up without a telescope."
+        }
+      ]
+    },
+    {
+      "id": "best-buy-shelf",
+      "date": "2026-11-24",
+      "company": "Best Buy",
+      "tags": [
+        "business",
+        "culture"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=50707866",
+      "sourceUrl": "https://s204.q4cdn.com/864376893/files/doc_earnings/2027/q3/transcript/BBY-Q3-Transcript.pdf#page=4",
+      "es": {
+        "title": "Un estante para el cine",
+        "topic": "Comercio y cine",
+        "setup": "Decides qué se vende en las tiendas de Best Buy. Hay coleccionistas que todavía quieren llevarse una película a casa en disco. ¿Cuántas tiendas necesitan tenerla en la estantería?",
+        "prompt": "¿Cómo volverías a vender estrenos en Blu-ray 4K?",
+        "clues": [
+          "El mercado en línea de Best Buy permite detectar interés de coleccionistas antes de reservar espacio físico.",
+          "Casi todas las tiendas ya exhiben televisores RGB para que el cliente compare la imagen en persona."
+        ],
+        "options": [
+          "Llevar una selección corta a casi todas las tiendas",
+          "Probar más títulos en unas pocas tiendas especializadas"
+        ],
+        "reveal": "En la presentación de resultados del 24 de noviembre, el director anunció estrenos 4K UHD en la mayoría de las tiendas. Los nuevos espacios dedicados a la música sí quedaron limitados a catorce.",
+        "debate": "Una prueba concentrada enseña cuánto compra un coleccionista. ¿Cómo averiguarías cuántos clientes ocasionales comprarían un disco al verlo?",
+        "hook": "Un coleccionista puede comprar por internet. Para tentar a quien entra por una tele, el disco tiene que estar allí."
+      },
+      "en": {
+        "title": "A shelf for movie night",
+        "topic": "Retail and film",
+        "setup": "You choose what goes into Best Buy stores. Some collectors still want to bring a movie home on disc. How many stores need a copy on the shelf?",
+        "prompt": "How would you bring back new releases on 4K Blu-ray?",
+        "clues": [
+          "Best Buy's online marketplace can pick up signs of collector demand before the chain commits shelf space.",
+          "Almost every store already displays RGB TVs so shoppers can compare pictures in person."
+        ],
+        "options": [
+          "Put a short list of titles in most stores",
+          "Test a wider selection in a few specialist stores"
+        ],
+        "reveal": "On the November 24 earnings call, the CEO said new 4K UHD releases were returning to most stores. The new dedicated music shops had a much narrower rollout, with fourteen locations.",
+        "debate": "A small trial can show what collectors will buy. How would you measure casual buyers who pick up a disc because it catches their eye?",
+        "hook": "Collectors can order online. To tempt someone shopping for a TV, the disc has to be there."
+      },
+      "voices": [
+        {
+          "author": "mapontosevenths",
+          "url": "https://news.ycombinator.com/item?id=50716337",
+          "es": "Propone fijarse en los fondos oscuros de una película en streaming: la compresión puede convertir un degradado suave en bloques evidentes.",
+          "en": "Suggests looking at the background in a dark streamed scene. Compression can turn what should be a smooth gradient into visible blocks."
+        },
+        {
+          "author": "Aurornis",
+          "url": "https://news.ycombinator.com/item?id=50717322",
+          "es": "Cree que con una tele y una red wifi corrientes pesa más ver la película sin interrupciones que exprimir la calidad de imagen.",
+          "en": "Thinks viewers using an ordinary TV over home Wi-Fi care more about uninterrupted playback than the highest possible picture quality."
+        }
+      ]
+    },
+    {
+      "id": "doordash-second-search",
+      "date": "2026-10-29",
+      "company": "DoorDash",
+      "tags": [
+        "tech",
+        "design"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=50703563",
+      "sourceUrl": "https://careersatdoordash.com/blog/how-doordash-reduced-llm-search-costs-by-98-without-losing-accuracy/",
+      "es": {
+        "title": "¿Pagar dos veces por la misma búsqueda?",
+        "topic": "Buscadores",
+        "setup": "Alguien escribe «450 North» en DoorDash. El sistema lo toma por un restaurante, aunque también es el nombre de una cervecera. Consultar fuentes externas ayuda, pero cada consulta cuesta.",
+        "prompt": "¿Cuándo dejarías que dos búsquedas compartieran un resultado ya pagado?",
+        "clues": [
+          "Varios componentes pueden pagar por la misma consulta sin saber que otro ya la hizo.",
+          "Añadir «abierto ahora» cambia lo que necesita el cliente, aunque casi todas las palabras coincidan."
+        ],
+        "options": [
+          "Reutilizar resultados también para consultas parecidas",
+          "Reutilizarlos solo cuando coincida la consulta exacta"
+        ],
+        "reveal": "DoorDash separó la búsqueda del modelo y probó una caché que admite consultas de significado parecido. En su evaluación de intención redujo más del 98 % el coste de búsqueda y mantuvo la precisión.",
+        "debate": "¿Qué diferencia entre dos consultas sería motivo suficiente para volver a pagar?",
+        "hook": "Cada consulta cuesta. «Pizzería» y «pizzería abierta ahora» se parecen hasta que intentas cenar."
+      },
+      "en": {
+        "title": "Pay twice for the same search?",
+        "topic": "Search",
+        "setup": "Someone types “450 North” into DoorDash. The system reads it as a restaurant, but it is also a brewery. Looking it up helps, and each lookup costs money.",
+        "prompt": "When would you let two searches share a result you already paid for?",
+        "clues": [
+          "Different parts of the system can pay for the same lookup without knowing another has run it.",
+          "Adding “open now” changes what the customer needs, even when the words are otherwise identical."
+        ],
+        "options": [
+          "Reuse results for similar searches too",
+          "Reuse results only for an exact match"
+        ],
+        "reveal": "DoorDash moved search outside the model and tested a cache that could match queries by meaning. In its intent evaluation, search cost fell by over 98% while accuracy held up.",
+        "debate": "Which difference between two queries would be enough to make you pay for a fresh lookup?",
+        "hook": "Every lookup costs money. “Pizza” and “pizza open now” look alike until someone tries to order dinner."
+      },
+      "voices": [
+        {
+          "author": "ruddct",
+          "url": "https://news.ycombinator.com/item?id=50707732",
+          "es": "Ve sentido a compartir el sistema a la escala de DoorDash. Sospecha que reutilizar búsquedas parecidas explica gran parte del ahorro.",
+          "en": "Sees value in a shared system at DoorDash's scale and suspects that reusing similar searches accounts for much of the saving."
+        },
+        {
+          "author": "spillguard",
+          "url": "https://news.ycombinator.com/item?id=50708448",
+          "es": "Pregunta cuándo se descarta un resultado guardado. Buscar pizza y buscar una pizzería abierta ahora puede parecerle casi idéntico al modelo.",
+          "en": "Asks when a saved result gets discarded. A general pizza search can look almost identical to a request for somewhere open right now."
+        }
+      ]
+    },
+    {
+      "id": "valve-first-batch",
+      "date": "2026-06-22",
+      "company": "Valve",
+      "tags": [
+        "design",
+        "society",
+        "tech"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=48632884",
+      "sourceUrl": "https://help.steampowered.com/en/faqs/view/5843-1C80-BF67-EC3F",
+      "es": {
+        "title": "Una consola, una oportunidad",
+        "topic": "Reventa",
+        "setup": "Tienes la primera tanda de Steam Machine y más compradores que unidades. A tus diseñadores les preocupa que alguien llegue a tiempo, vea el botón de compra y encuentre todo agotado.",
+        "prompt": "¿Cómo repartirías las primeras invitaciones de compra?",
+        "clues": [
+          "Valve puede comprobar si una cuenta ya había comprado algo en Steam antes de anunciar las reservas.",
+          "Abrir a una hora concreta favorece tanto a los bots como a quien pueda dejar lo que hace para actualizar la página."
+        ],
+        "options": [
+          "Hacer cola por orden de llegada entre cuentas verificadas",
+          "Dar varios días para apuntarse y sortear el orden"
+        ],
+        "reveal": "Valve abrió las inscripciones el 22 de junio. Después de cerrar el plazo el día 25, asignó el orden de reserva al azar entre las solicitudes válidas.",
+        "debate": "¿Cómo distinguirías a una familia con dos compradores de alguien que usa varias cuentas para revender?",
+        "hook": "Alguien que trabaja a la hora del lanzamiento compite por la misma consola que un bot."
+      },
+      "en": {
+        "title": "One console, one shot",
+        "topic": "Resale",
+        "setup": "You have the first batch of Steam Machines and more buyers than units. Your designers worry someone could show up on time, hit buy and find everything gone.",
+        "prompt": "How would you allocate the first invitations to buy?",
+        "clues": [
+          "Valve can check whether an account had bought something on Steam before reservations were announced.",
+          "A sale that opens at a single instant favors bots and anyone free to drop everything and refresh the page."
+        ],
+        "options": [
+          "Queue verified accounts in order of arrival",
+          "Allow several days to enter, then draw the order"
+        ],
+        "reveal": "Valve opened entries on June 22. After the window closed on June 25, it randomized the reservation order among eligible entries.",
+        "debate": "How would you tell a household with two buyers from a reseller using multiple accounts?",
+        "hook": "Someone working through launch hour is competing for the same console as a bot."
+      },
+      "voices": [
+        {
+          "author": "tmoertel",
+          "url": "https://news.ycombinator.com/item?id=48633854",
+          "es": "Espera que el sorteo reduzca la ventaja de los bots. Para acaparar unidades, el revendedor necesitaría controlar muchas cuentas válidas.",
+          "en": "Expects a draw to cut the advantage of bots. A reseller would need control of many eligible accounts to corner the stock."
+        },
+        {
+          "author": "fdye",
+          "url": "https://news.ycombinator.com/item?id=48637649",
+          "es": "Propone comprobar las direcciones de envío. Cree que detectar muchos pedidos para el mismo destino le pondría otro obstáculo al revendedor.",
+          "en": "Suggests checking delivery addresses. Flagging many orders going to the same place would put another obstacle in a reseller's way."
+        }
+      ]
+    },
+    {
+      "id": "tribune-open-door",
+      "date": "2026-05-14",
+      "company": "The Salt Lake Tribune",
+      "tags": [
+        "society",
+        "business",
+        "culture"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=50721097",
+      "sourceUrl": "https://www.sltrib.com/annual-report-2026/",
+      "es": {
+        "title": "¿Quién paga la noticia de mañana?",
+        "topic": "Periodismo local",
+        "setup": "Diriges un diario sin ánimo de lucro de Utah. Una investigación local cuesta dinero antes de tener un solo lector. Un enlace que exige suscribirse tampoco llega muy lejos por el grupo del barrio.",
+        "prompt": "¿Cómo financiarías el acceso a las noticias recién publicadas?",
+        "clues": [
+          "En un diario hermano de Moab, quienes podían recuperar su cuota prefirieron dejarla como donación.",
+          "Dos donantes ofrecieron igualar con un millón de dólares otro millón que el Tribune recaudara por su cuenta."
+        ],
+        "options": [
+          "Abrir las noticias nuevas y pedir aportaciones voluntarias",
+          "Reservar el estreno a socios y abrirlo unos días después"
+        ],
+        "reveal": "El Tribune abrió las noticias nuevas el 14 de mayo. En su informe anual contó que en octubre seguía aportando dinero el 90 % de quienes estaban suscritos en mayo.",
+        "debate": "¿Qué medirías para saber si el apoyo aguanta cuando llegue gente que nunca tuvo una suscripción?",
+        "hook": "Una investigación cuesta dinero. Si el primer enlace pide suscribirse, pocos vecinos llegarán a leerla."
+      },
+      "en": {
+        "title": "Who pays for tomorrow's story?",
+        "topic": "Local journalism",
+        "setup": "You run a nonprofit newspaper in Utah. A local investigation costs money before it has a single reader. A link that asks for a subscription won't travel far in the neighborhood group chat, either.",
+        "prompt": "How would you fund access to freshly published reporting?",
+        "clues": [
+          "At a sister paper in Moab, subscribers offered a refund chose to leave the money as a donation.",
+          "Two donors offered $1 million if the Tribune could raise another $1 million on its own."
+        ],
+        "options": [
+          "Open new stories to everyone and ask for donations",
+          "Give members first access and open stories days later"
+        ],
+        "reveal": "The Tribune opened new stories to everyone on May 14. Its annual report said 90% of May subscribers were still contributing in October.",
+        "debate": "How would you tell whether support holds up when readers who never had a subscription start arriving?",
+        "hook": "An investigation costs money. Put a paywall on the first link and fewer neighbors will read it."
+      },
+      "voices": [
+        {
+          "author": "skeeter2020",
+          "url": "https://news.ycombinator.com/item?id=50722383",
+          "es": "Observa que el diario ya recibe mucho más de donantes que de suscripciones digitales. Le parece razonable concentrarse en las aportaciones.",
+          "en": "Notes that donations already bring in far more than digital subscriptions and sees a case for concentrating on donors."
+        },
+        {
+          "author": "RegW",
+          "url": "https://news.ycombinator.com/item?id=50733340",
+          "es": "Propone cobrar por leer una noticia en el momento y abrirla después. Las piezas antiguas servirían para descubrir si merece la pena pagar.",
+          "en": "Suggests charging to read a story while it is fresh, then opening it later. Older pieces would let people judge whether the paper is worth paying for."
+        }
+      ]
+    },
+    {
+      "id": "lego-moving-brick",
+      "date": "2026-01-05",
+      "company": "LEGO",
+      "tags": [
+        "culture",
+        "design"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=46506902",
+      "sourceUrl": "https://www.lego.com/en-us/aboutus/news/2026/december/lego-smart-play-announcement",
+      "es": {
+        "title": "El ruido de una nave",
+        "topic": "Diseño de juguetes",
+        "setup": "Diseñas el primer juego de construcción interactivo de una familia de LEGO. Un niño levanta su nave y hace ruido de motor con la boca. Tu presupuesto alcanza para desarrollar una de dos ideas.",
+        "prompt": "¿Qué añadirías al primer set para que siga dando juego después del montaje?",
+        "clues": [
+          "Un chip cabe bajo un solo tetón y un sensor puede detectar cómo se mueve la construcción.",
+          "Las piezas nuevas deben encajar en la colección que el niño ya tiene. Mañana esa nave podría ser un animal."
+        ],
+        "options": [
+          "Una pieza que reaccione al movimiento con luz y sonido",
+          "Más piezas reutilizables para inventar otras construcciones"
+        ],
+        "reveal": "LEGO presentó un ladrillo con sensores y altavoz que reacciona al movimiento, las etiquetas y las figuras compatibles. Los primeros sets anunciados fueron tres modelos de Star Wars.",
+        "debate": "Si mañana convierten la nave en un dragón, ¿qué tendría que aportar tu pieza para seguir mereciendo el sitio que ocupa?",
+        "hook": "Un ladrillo puede hacer el ruido del motor. El niño también, y mañana querrá construir otra cosa."
+      },
+      "en": {
+        "title": "The sound of a spaceship",
+        "topic": "Toy design",
+        "setup": "You're designing a family's first interactive LEGO set. A child picks up a spaceship and makes the engine noise with their mouth. There's room in the budget for one of two ideas.",
+        "prompt": "What would you add to keep the first set fun after the build?",
+        "clues": [
+          "A chip fits under a single stud, and a sensor can tell when a build moves.",
+          "New pieces have to work with the child's existing collection. Tomorrow that spaceship might be an animal."
+        ],
+        "options": [
+          "A brick that responds to movement with light and sound",
+          "More reusable pieces for building something else"
+        ],
+        "reveal": "LEGO unveiled a brick with sensors and a speaker that responds to movement, compatible tags and figures. The first sets it announced were three Star Wars models.",
+        "debate": "If the spaceship becomes a dragon tomorrow, what would make your piece worth keeping in the build?",
+        "hook": "A brick can make engine noises. So can a child who wants to build something else tomorrow."
+      },
+      "voices": [
+        {
+          "author": "abe_m",
+          "url": "https://news.ycombinator.com/item?id=46556366",
+          "es": "Observa que las piezas especializadas ayudan a que un coche se parezca más a un coche, pero dificultan usar ese mismo set para construir una casa.",
+          "en": "Finds that specialized pieces can make a car look more realistic while making it harder to turn that same kit into a house."
+        },
+        {
+          "author": "Aurornis",
+          "url": "https://news.ycombinator.com/item?id=46556505",
+          "es": "Cuenta que sus hijos recuerdan piezas especiales de otros sets y rebuscan en la caja para usarlas en sus propios inventos.",
+          "en": "Describes children remembering unusual pieces from other sets and digging through their bins to use them in new builds."
+        }
+      ]
+    },
+    {
+      "id": "notre-dame-silhouette",
+      "date": "2020-07-09",
+      "company": "Notre-Dame de Paris",
+      "tags": [
+        "culture",
+        "design"
+      ],
+      "threadUrl": "https://news.ycombinator.com/item?id=42353215",
+      "sourceUrl": "https://notre-dame-de-paris.culture.gouv.fr/fr/la-preparation-de-la-restauration",
+      "es": {
+        "title": "¿De qué siglo es esa aguja?",
+        "topic": "Patrimonio",
+        "setup": "Formas parte del comité que asesora la restauración de Notre-Dame. El incendio ha dejado un hueco en el perfil de París. Te toca recomendar qué debería ocuparlo.",
+        "prompt": "¿Qué propuesta llevarías al comité para reconstruir la aguja?",
+        "clues": [
+          "La aguja que ardió en 2019 era obra de Viollet-le-Duc, del siglo XIX. La catedral medieval llegó a tener otra.",
+          "Reproducir la estructura de roble recuperaría también un oficio. Los carpinteros dibujan las uniones a tamaño real antes de tallarlas."
+        ],
+        "options": [
+          "Recuperar la silueta y los materiales del siglo XIX",
+          "Encargar una aguja que deje visible nuestra época"
+        ],
+        "reveal": "El 9 de julio de 2020 la comisión de patrimonio avaló recuperar el diseño de Viollet-le-Duc, con estructura de roble y cubierta de plomo. La aguja volvió a alzarse a 96 metros.",
+        "debate": "Si solo pudieras conservar una cosa, ¿elegirías la silueta que ve la ciudad o la técnica que queda oculta dentro?",
+        "hook": "París recuerda una silueta del siglo XIX. El incendio abre un hueco para la arquitectura del XXI."
+      },
+      "en": {
+        "title": "Which century owns the spire?",
+        "topic": "Heritage",
+        "setup": "You sit on the panel advising the restoration of Notre-Dame. The fire has left a gap in the Paris skyline. You have to recommend what should fill it.",
+        "prompt": "Which proposal would you take to the panel for the replacement spire?",
+        "clues": [
+          "The spire lost in 2019 was a 19th-century design by Viollet-le-Duc. The medieval cathedral once had a different one.",
+          "Rebuilding the oak frame would also preserve a craft. Carpenters lay out the joints at full scale before cutting the timber."
+        ],
+        "options": [
+          "Restore the 19th-century silhouette and materials",
+          "Commission a spire that visibly belongs to our time"
+        ],
+        "reveal": "On July 9, 2020 the heritage commission endorsed restoring Viollet-le-Duc’s design with oak framing and lead roofing. The rebuilt spire once again reaches 96 meters.",
+        "debate": "If you could save only one, would you keep the silhouette the city sees or the craft hidden inside it?",
+        "hook": "Paris remembers a 19th-century skyline. The fire leaves room for a 21st-century design."
+      },
+      "voices": [
+        {
+          "author": "usrnm",
+          "url": "https://news.ycombinator.com/item?id=42355896",
+          "es": "Admira el trabajo de restauración, pero cree que Francia ya conserva muchas catedrales góticas y que aquí se perdió una ocasión excepcional de crear algo nuevo.",
+          "en": "Admires the restoration work but argues that France already has many Gothic cathedrals. They see a rare chance to create something new that went unused."
+        },
+        {
+          "author": "scientist4397",
+          "url": "https://news.ycombinator.com/item?id=42361623",
+          "es": "Prefiere el ejemplo del Louvre. La pirámide de vidrio convive con los edificios históricos sin necesidad de rehacerlos.",
+          "en": "Prefers the Louvre approach, where the glass pyramid lets contemporary architecture sit alongside the historic buildings without remaking them."
+        }
+      ]
+    }
+  ]
+}

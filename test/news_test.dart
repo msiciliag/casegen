@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:casegen/cases.dart';
 import 'package:casegen/news.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _editionFixture() {
@@ -28,8 +27,7 @@ Map<String, dynamic> _editionFixture() {
       'correct': 0,
       'explanation': 'It names one site.',
     },
-    'scene': {
-      'file': '$id-v1-$lang.mp3',
+    'scene': <String, dynamic>{
       'lines': [
         {'speaker': 'Narrator', 'text': 'The trial starts tomorrow.'},
         {'speaker': 'Manager', 'text': 'Which site shall we visit?'},
@@ -49,19 +47,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final source = File(NewsFeed.asset).readAsStringSync();
   test(
-    'packaged meeting recordings match their transcripts and locale',
+    'the packaged case conversations are readable offline in both languages',
     () async {
       final cases = [...await BusinessCase.load(), ...await NewsFeed.load()];
-      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       for (final c in cases) {
         for (final lang in ['es', 'en']) {
           final scene = c.localized(lang).scene;
           if (scene == null) continue;
-          expect(scene['file'], endsWith('-$lang.mp3'));
-          expect(
-            manifest.listAssets(),
-            contains('editorial/audio/${scene['file']}'),
-          );
           expect(
             (scene['lines'] as List).map((l) => l['speaker']).toSet().length,
             2,
@@ -137,7 +129,7 @@ void main() {
       (e) => e['cases'].first['factCheck']['options'] = [],
       (e) => e['cases'].first['factCheck']['correct'] = false,
       (e) => e['cases'].first['en']['moves'] = ['Only one'],
-      (e) => e['cases'].first['en']['scene']['file'] = '../foreign.mp3',
+      (e) => e['cases'].first['en']['scene']['lines'][0]['speaker'] = '',
       (e) => e['cases'].first['scene']['lines'] = [],
       (e) => e['cases'].first['en'].remove('scene'),
     ]) {

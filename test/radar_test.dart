@@ -1,0 +1,355 @@
+import 'dart:convert';
+
+import 'package:casegen/language.dart';
+import 'package:casegen/radar.dart';
+import 'package:casegen/radar_data.dart';
+import 'package:casegen/rounds.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+Map<String, dynamic> story(
+  int id, {
+  String? title,
+  List<int> kids = const [],
+}) => {
+  'id': id,
+  'type': 'story',
+  'title': title ?? 'A new compiler $id',
+  'time': 1740000000,
+  'score': 55,
+  'descendants': kids.length,
+  'kids': kids,
+  'url': 'https://example.org/article/$id',
+};
+
+Map<String, dynamic> reply(
+  int id,
+  String who,
+  String words, {
+  int parent = 1,
+}) => {'id': id, 'type': 'comment', 'by': who, 'parent': parent, 'text': words};
+
+class MemoryCache extends RadarCache {
+  RadarEdition? value;
+  final searches = <String, RadarEdition>{};
+  MemoryCache([this.value]);
+  @override
+  Future<RadarEdition?> read({String key = 'best'}) async =>
+      key == 'best' ? value : searches[key];
+  @override
+  Future<void> save(RadarEdition edition, {String key = 'best'}) async {
+    if (key == 'best') {
+      value = edition;
+    } else {
+      searches[key] = edition;
+    }
+  }
+}
+
+RadarApi fixture(Map<String, dynamic> items) => RadarApi(
+  createClient: () => MockClient((req) async {
+    expect(req.url.host, 'hacker-news.firebaseio.com');
+    return http.Response(
+      utf8.decode(utf8.encode(jsonEncode(items[req.url.path]))),
+      200,
+      headers: {'Content-Type': 'application/json; charset=utf-8'},
+    );
+  }),
+);
+
+void main() {
+  test(
+    'HN items preserve rank, bound parallel requests and skip missing or removed stories',
+    () async {
+      var pending = 0, peak = 0;
+      final api = RadarApi(
+        createClient: () => MockClient((r) async {
+          dynamic response;
+          if (r.url.path == '/v0/beststories.json') {
+            response = [3, 5, 1, 5, ...List.generate(12, (i) => i + 10)];
+          } else {
+            final id = int.parse(r.url.pathSegments.last.split('.').first);
+            pending++;
+            if (pending > peak) peak = pending;
+            await Future<void>.delayed(const Duration(milliseconds: 3));
+            pending--;
+            response = switch (id) {
+              3 => null,
+              10 => {...story(10), 'dead': true},
+              11 => {...story(11), 'deleted': true},
+              12 => {...story(12), 'type': 'job'},
+              _ => story(id),
+            };
+          }
+          return http.Response(jsonEncode(response), 200);
+        }),
+      );
+      final edition = await api.fetch();
+      expect(edition.stories.map((s) => s.id), [
+        5,
+        1,
+        ...List.generate(9, (i) => i + 13),
+      ]);
+      expect(peak, inInclusiveRange(2, 6));
+      expect(
+        RadarStory.parse({...story(5), 'url': 'javascript:alert(1)'})!.article,
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'thread retains two distinct original authors and URLs, decodes entities and drops unsafe markup',
+    () async {
+      final c = RadarStory.parse(
+        story(
+          1,
+          title: 'The Flutter &amp; Dart browser',
+          kids: [2, 3, 4, 5, 6, 7, 8],
+        ),
+      )!;
+      final api = fixture({
+        '/v0/item/2.json': {
+          ...reply(2, 'ghost', 'Unpublished comment in the same discussion.'),
+          'dead': true,
+        },
+        '/v0/item/3.json': reply(
+          3,
+          'somebody',
+          'This opinion is in an entirely different submission.',
+          parent: 10,
+        ),
+        '/v0/item/4.json': reply(
+          4,
+          'a',
+          '<p>First line &amp; evidence<br>Here&#39;s some context.</p><script>doBad()</script>',
+        ),
+        '/v0/item/5.json': reply(
+          5,
+          'a',
+          'Another long comment from exactly the same person.',
+        ),
+        '/v0/item/6.json': reply(
+          6,
+          'b',
+          '<p>First line &amp; evidence<br>Here&#39;s some context.</p>',
+        ),
+        '/v0/item/7.json': reply(
+          7,
+          'c',
+          'I tried this yesterday. I would wait for better data before applying it.',
+        ),
+      });
+      final comments = await api.comments(c);
+      expect(c.title, 'The Flutter & Dart browser');
+      expect(comments.map((r) => r.id), [4, 7]);
+      expect(
+        comments.first.text,
+        "First line & evidence\nHere's some context.",
+      );
+      expect(radarMatches(c, {'@flutter'}), isTrue);
+      expect(radarMatches(c, {'tech'}), isTrue);
+      expect(radarMatches(c, {'culture'}), isFalse);
+      final round = radarRound(c, comments);
+      expect(round.es.reveal, isEmpty);
+      expect(round.es.options, [
+        'Partir de la observación de @a',
+        'Partir de la observación de @c',
+      ]);
+      expect(round.en.options.first, contains('@a'));
+      expect(round.voices.first.url, endsWith('id=4'));
+      expect(round.voices.first.es, comments.first.text);
+      expect(round.voices.first.en, comments.first.text);
+      expect(() => radarRound(c, [comments.first]), throwsFormatException);
+    },
+  );
+
+  testWidgets(
+    'offline cached stories can be read, and an unavailable discussion cannot start a game',
+    (t) async {
+      appLanguage.value = 'es';
+      final storyA = RadarStory.parse(story(42))!;
+      final cache = MemoryCache((
+        fetched: DateTime.utc(2026, 1, 1),
+        stories: [storyA],
+      ));
+      final client = RadarApi(
+        createClient: () => MockClient((r) async => http.Response('', 503)),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                RadarScreen(
+                  interests: const {},
+                  offTopic: false,
+                  api: client,
+                  cache: cache,
+                  onPlay: (_) async => fail('Unexpected game'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(storyA.title), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
+      expect(cache.value!.stories.single.id, 42);
+      await t.tap(find.text(storyA.title));
+      await t.pumpAndSettle();
+      expect(find.text('Leer el artículo'), findsOneWidget);
+      expect(find.text('Abrir el hilo en Hacker News'), findsOneWidget);
+      expect(find.text('Defender mi decisión'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'personalized story and real replies start a game while Offtopic uses the other story',
+    (t) async {
+      appLanguage.value = 'en';
+      addTearDown(() => appLanguage.value = 'es');
+      final api = fixture({
+        '/v0/beststories.json': [1, 9],
+        '/v0/item/1.json': story(
+          1,
+          title: 'An interface for Flutter',
+          kids: [2, 3],
+        ),
+        '/v0/item/9.json': story(9, title: 'A lost silent film'),
+        '/v0/item/2.json': reply(
+          2,
+          'blue',
+          'It will need a bigger set of tests before I use it.',
+        ),
+        '/v0/item/3.json': reply(
+          3,
+          'green',
+          'We use a small pilot first and it works well for us.',
+        ),
+      });
+      CaseRound? played;
+      final cache = MemoryCache();
+      Widget page(bool off) => MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              RadarScreen(
+                interests: const {'@flutter'},
+                offTopic: off,
+                api: api,
+                cache: cache,
+                onPlay: (c) async => played = c,
+              ),
+            ],
+          ),
+        ),
+      );
+      await t.pumpWidget(page(false));
+      await t.pumpAndSettle();
+      expect(find.text('A lost silent film'), findsNothing);
+      await t.tap(find.text('An interface for Flutter'));
+      await t.pumpAndSettle();
+      final action = find.text('Defend my decision');
+      await t.drag(find.byType(ListView).last, const Offset(0, -460));
+      await t.pumpAndSettle();
+      await t.tap(action);
+      await t.pumpAndSettle();
+      expect(played?.voices.map((v) => v.author), ['blue', 'green']);
+      await t.pumpWidget(page(true));
+      await t.pumpAndSettle();
+      expect(find.text('An interface for Flutter'), findsNothing);
+      expect(find.text('A lost silent film'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'a keyword search is opt-in and incomplete responses preserve the last successful search',
+    (t) async {
+      appLanguage.value = 'es';
+      var searches = 0;
+      var status = 200;
+      var partial = false;
+      final api = RadarApi(
+        createClient: () => MockClient((req) async {
+          final dynamic payload;
+          if (req.url.host == 'hn.algolia.com') {
+            searches++;
+            expect(req.url.queryParameters['query'], 'nintendo');
+            expect(req.url.queryParameters['tags'], 'story');
+            expect(req.url.queryParameters['numericFilters'], 'num_comments>1');
+            if (status != 200) return http.Response('', status);
+            payload = {
+              'hits': [
+                {'objectID': partial ? '71' : '60'},
+                {'objectID': '61'},
+              ],
+            };
+          } else {
+            expect(req.url.host, 'hacker-news.firebaseio.com');
+            if (req.url.path.contains('beststories')) {
+              payload = [10];
+            } else {
+              final id = int.parse(req.url.pathSegments.last.split('.').first);
+              if (id == 61 && partial) return http.Response('', 503);
+              payload = id == 10
+                  ? story(10)
+                  : story(id, title: 'Nintendo story $id', kids: [2, 3]);
+            }
+          }
+          return http.Response(jsonEncode(payload), 200);
+        }),
+      );
+      final cache = MemoryCache();
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                RadarScreen(
+                  interests: const {'@nintendo'},
+                  offTopic: false,
+                  api: api,
+                  cache: cache,
+                  onPlay: (_) async {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(searches, 0);
+      expect(
+        find.text('Sin coincidencias en las historias actuales.'),
+        findsOneWidget,
+      );
+      final button = find.text('Buscar «nintendo» en Hacker News');
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(find.text('Nintendo story 60'), findsOneWidget);
+      expect(cache.searches['query:nintendo']!.stories.map((s) => s.id), [
+        60,
+        61,
+      ]);
+      partial = true;
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(find.text('Algunas historias no han cargado.'), findsOneWidget);
+      expect(find.text('Nintendo story 71'), findsOneWidget);
+      expect(cache.searches['query:nintendo']!.stories.map((s) => s.id), [
+        60,
+        61,
+      ]);
+      status = 503;
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(find.text('Nintendo story 60'), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
+      expect(cache.value!.stories.single.id, 10);
+      expect(searches, 3);
+    },
+  );
+}

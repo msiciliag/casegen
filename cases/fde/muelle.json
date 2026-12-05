@@ -29,7 +29,6 @@
       "Measuring first helps locate the bottleneck. Name the decision the dispatcher can make on Friday with the resulting log."
     ],
     "scene": {
-      "file": "muelle-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -56,7 +55,6 @@
     "Medir primero ayuda a localizar el cuello de botella. Decide qué decisión podrá tomar el despachador el viernes con ese registro."
   ],
   "scene": {
-    "file": "muelle-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

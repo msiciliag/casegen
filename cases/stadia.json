@@ -38,7 +38,6 @@
       "A wind-down limits future commitments. Your promise to players still has to address purchases, controllers and saves that depend on publishers."
     ],
     "scene": {
-      "file": "stadia-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -65,7 +64,6 @@
     "Una retirada limita compromisos futuros, pero tu promesa a los jugadores debe cubrir juegos, mandos y partidas que dependen de los editores."
   ],
   "scene": {
-    "file": "stadia-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

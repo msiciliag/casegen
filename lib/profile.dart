@@ -91,8 +91,8 @@ class _ProfileFormState extends State<ProfileForm> {
           const SizedBox(height: 12),
           Text(
             tr(
-              'Escucha el caso, pregunta al cliente y defiende tu propuesta.',
-              'Listen to the brief, question the client and make your case.',
+              'Elige cómo quieres aparecer en el juego.',
+              'Choose how you appear in the game.',
             ),
             style: const TextStyle(fontSize: 17),
           ),

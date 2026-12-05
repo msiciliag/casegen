@@ -76,7 +76,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap('Dramatización · Ver guion');
+      await tap('Leer la conversación');
       expect(find.text(c.scene!['lines'].first['text']), findsOneWidget);
       expect(find.text(c.decision), findsNothing);
       Navigator.of(

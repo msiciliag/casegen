@@ -36,7 +36,6 @@
       "A low entry price can reach more households. Check whether ad revenue covers both the discount and downgrades from higher tiers."
     ],
     "scene": {
-      "file": "netflix-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -63,7 +62,6 @@
     "Un precio bajo abre la puerta a más hogares. Mide si los anuncios compensan tanto el descuento como las bajadas desde planes más caros."
   ],
   "scene": {
-    "file": "netflix-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

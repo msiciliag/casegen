@@ -4,31 +4,28 @@
   <img src="./assets/logo.png" width="120" alt="CaseGen logo" />
 </p>
 <p align="center">
-  Play the news. Step into the meeting, make the call, then find out what really happened.
+  Pick a side on a real decision. Defend it to someone who saw it differently.
 </p>
 
 ### Concept
 
-What would you charge for Netflix with ads? How would you admit 1,200 festival guests when the gate scanners keep losing their connection? CaseGen gives you the information available at decision time and asks you to defend a proposal.
+Thunderbird can put its next hire on the email client or its own hosted inbox. Where would you send them? Write the argument you would take to the team. Then meet two people who discussed the underlying story on Hacker News, read what mattered to each of them and respond to one.
 
-The lead story turns a recent company announcement into a playable decision. Each story includes its date, a documented decision and what was known about the outcome when it was published. New editions can reach installed apps through the [editorial feed](editorial/README.md). The business archive contains three historical decisions with sources. Campo FDE contains five fictional client engagements for a forward deployed engineer. Each asks what you would deliver under the client's constraints and how you would tell whether it worked. Choose Español or English in Settings. The mobile interface, the cases and AI feedback use the selected language. Your saved proposals keep their original wording.
+CaseGen is a private debate game in Spanish and English. Edited cases link to the original reporting and to each participant’s actual comment. The live feed lets you bring a new discussion into the same flow when two participants are available. Your defense and reply go into a notebook on your phone. You choose whether to copy them out.
 
 ### Usage
 
-1. **Choose a case.** Play the latest news edition, browse the archive, or take a field engineering assignment. Your progress counts distinct cases completed in each collection.
-2. **Step into the meeting.** Listen to a short dramatization voiced in Spanish or English, or read the transcript. The case identifies your role, who you can speak to and what that person knows. You can ask three questions with your own AI connection. Audio supports background playback, seeking and speed controls.
-3. **Make your call.** Pick a strategy and reveal the outcome immediately, or write the argument you would take into the room. You can also put forward a plan of your own. A local draft remembers your decision and interview when you leave.
-4. **Compare approaches.** Reveal the documented decision or worked field example. News rounds finish with a two-option question about what the source actually confirms. Compare the trade-off behind your choice, then play another case. Completed rounds stay in your profile.
-5. **Ask for feedback.** On mobile, configure your own API key and tap *Pedir réplica de IA*. CaseGen shows the destination and model before sending that case and your proposal directly to the provider.
-
-The library opens immediately. In Profile you can set an optional name and practice preference, and revisit your answers. Settings guides you through choosing a provider, opening the Groq API Keys page and saving your key.
+1. **Find your subject.** Open *For you* and choose topics or follow a keyword. Your choices filter the edition and live stories. You can run an explicit Hacker News search for a keyword you follow. Cases related to earlier defenses move up. *Offtopic* takes you outside your selected interests.
+2. **Take a stand.** Read the case and its source. Pick a position or write your own, then give your reason. Context clues are available if you need them.
+3. **Answer someone.** Open the documented outcome and two perspectives. Each username links to its original comment. Pick a participant and write a reply. You can change your mind.
+4. **Keep the argument.** Your notebook saves unfinished and completed debates. Reopen or copy a finished defense. Earlier business cases, fieldwork and proposals are accessible from the case archive.
 
 ### Requirements
 
-Download the Android APK from [GitHub Releases](https://github.com/msiciliag/casegen/releases). To run from source on Android or iOS, use `flutter pub get` and `flutter run`. Installing on a physical iPhone requires Apple signing.
+Install the Android APK from [GitHub Releases](https://github.com/msiciliag/casegen/releases). To run on Android or iOS from source, use `flutter pub get` and `flutter run`. Installing on a physical iPhone requires Apple signing.
 
-The cases and history work offline. Opening source links and requesting AI feedback require internet access. Interviews and feedback use Groq’s Qwen 3.8 27B (`qwen/qwen3.8-27b`) with high reasoning effort by default. Groq lists this model in preview. You can change the model in Settings. You can also enter an HTTPS Chat Completions endpoint and model that support OpenAI-compatible streaming. Manage or remove your key in *Settings*; it is stored in the device's secure storage.
+The included edition and your notebook work offline. Live threads, external sources and editorial updates use the internet. The main game opens without an account or API key. The archive offers optional simulated interviews and feedback with your own Groq or compatible connection in Settings. Keys are stored in the device’s secure storage.
 
 ### Stack
 
-Flutter and SQLite on Android and iOS. The Python/Flet desktop edition shares the three business cases and saves proposals locally. To run it, install `requirements.txt` in a Python 3.11 virtual environment and run `python main.py` from the repository root.
+Flutter and SQLite. Live discussions use the [public Hacker News API](https://github.com/HackerNews/API). To publish another bilingual edition, see the [editorial guide](editorial/ROUNDS.md). The earlier Python/Flet desktop app shares the historical business cases and can be run with `python main.py` after installing `requirements.txt`.

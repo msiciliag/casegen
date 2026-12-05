@@ -29,7 +29,6 @@
       "A manual index can cover names across languages. Estimate what two people can maintain and how missing variants will surface."
     ],
     "scene": {
-      "file": "archivo-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -56,7 +55,6 @@
     "Un índice manual puede cubrir nombres que cambian de idioma. Calcula cuántas variantes pueden mantener dos personas y cómo verás qué falta."
   ],
   "scene": {
-    "file": "archivo-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

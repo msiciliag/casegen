@@ -29,7 +29,6 @@
       "A single register prevents both gates accepting the same code. Test its throughput and rehearse what happens if that station fails."
     ],
     "scene": {
-      "file": "gira-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -56,7 +55,6 @@
     "Un único registro evita que dos puertas acepten el mismo código. Pon a prueba el ritmo de validación y ensaya qué pasa si falla ese puesto."
   ],
   "scene": {
-    "file": "gira-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

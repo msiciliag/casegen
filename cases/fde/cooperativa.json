@@ -29,7 +29,6 @@
       "Lot reservations keep negotiations open. Agree when a reservation expires and who releases stock if the weigh-in falls short."
     ],
     "scene": {
-      "file": "cooperativa-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -56,7 +55,6 @@
     "Reservar lotes mantiene abierta la negociación. Acuerda cuándo vence la reserva y quién libera mercancía si el pesaje queda corto."
   ],
   "scene": {
-    "file": "cooperativa-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

@@ -24,7 +24,11 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('The lead story'), findsOneWidget);
+      expect(find.text('For you'), findsWidgets);
+      await tester.tap(find.text('Notebook').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Case archive'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Archive'));
       await tester.pumpAndSettle();
       expect(find.text('What is an uninterrupted hour worth?'), findsOneWidget);

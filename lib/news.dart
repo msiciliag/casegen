@@ -49,8 +49,8 @@ class NewsFeed {
       final spanish = _copy(entry);
       final english = _copy(entry['en']);
       if (entry['scene'] != null || entry['en']['scene'] != null) {
-        spanish['scene'] = _scene(entry['scene'], entry['id'], 'es');
-        english['scene'] = _scene(entry['en']['scene'], entry['id'], 'en');
+        spanish['scene'] = _scene(entry['scene']);
+        english['scene'] = _scene(entry['en']['scene']);
       }
       if (spanish.containsKey('moveDebriefs') !=
           english.containsKey('moveDebriefs')) {
@@ -91,25 +91,21 @@ class NewsFeed {
   static bool _text(dynamic value) =>
       value is String && value.trim().isNotEmpty && value.length <= 6000;
 
-  static Map<String, dynamic> _scene(dynamic scene, String id, String lang) {
+  static Map<String, dynamic> _scene(dynamic scene) {
     if (scene is! Map<String, dynamic> ||
-        scene['file'] is! String ||
-        !RegExp(
-          '^${RegExp.escape(id)}-v[1-9][0-9]{0,5}-$lang\\.mp3\$',
-        ).hasMatch(scene['file']) ||
         scene['lines'] is! List ||
         scene['lines'].length < 2 ||
         scene['lines'].length > 24) {
-      throw const FormatException('Audio scene');
+      throw const FormatException('Meeting transcript');
     }
     final lines = <Map<String, String>>[];
     for (final line in scene['lines']) {
       if (line is! Map || !_text(line['speaker']) || !_text(line['text'])) {
-        throw const FormatException('Audio transcript');
+        throw const FormatException('Dialogue turn');
       }
       lines.add({'speaker': line['speaker'], 'text': line['text']});
     }
-    return {'file': scene['file'], 'lines': lines};
+    return {'lines': lines};
   }
 
   static Map<String, dynamic> _copy(Map<String, dynamic> copy) {

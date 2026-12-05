@@ -29,7 +29,6 @@
       "Human confirmation can filter out cleaning. An unowned alert may sit unanswered, so measure the time to acknowledgment."
     ],
     "scene": {
-      "file": "taller-v1-en.mp3",
       "lines": [
         {
           "speaker": "Narrator",
@@ -56,7 +55,6 @@
     "La confirmación humana filtra limpiezas, aunque una alarma sin responsable podría quedarse esperando. Mide minutos hasta que alguien responda."
   ],
   "scene": {
-    "file": "taller-v1-es.mp3",
     "lines": [
       {
         "speaker": "Narración",

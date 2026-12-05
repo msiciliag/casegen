@@ -1,0 +1,839 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'language.dart';
+import 'rounds.dart';
+
+const _paper = Color(0xFFF5F2EA);
+const _ink = Color(0xFF191915);
+const _orange = Color(0xFFFF520D);
+const _muted = Color(0xFF55564D);
+const _rule = Color(0xFFC9C6B9);
+const _reading = TextStyle(fontSize: 16, height: 1.4, color: _ink);
+const _label = TextStyle(
+  fontSize: 13,
+  fontWeight: FontWeight.w700,
+  color: _muted,
+);
+const _headline = TextStyle(
+  fontFamily: 'Newsreader',
+  fontSize: 31,
+  height: 1.07,
+  letterSpacing: -.8,
+  fontWeight: FontWeight.w700,
+  color: _ink,
+);
+
+class RoundPlayer extends StatefulWidget {
+  final CaseRound round;
+  final RoundProgress initial;
+  final Future<void> Function(RoundProgress) onSave;
+  final bool hasNext;
+  const RoundPlayer({
+    super.key,
+    required this.round,
+    required this.initial,
+    required this.onSave,
+    required this.hasNext,
+  });
+
+  @override
+  State<RoundPlayer> createState() => _RoundPlayerState();
+}
+
+class _RoundPlayerState extends State<RoundPlayer> {
+  late RoundProgress progress = widget.initial;
+  late final argument = TextEditingController(text: progress.argument);
+  late final reply = TextEditingController(text: progress.reply);
+  final scroll = ScrollController();
+  Future<void> writes = Future.value();
+  int revision = 0;
+  bool busy = false, dirty = false, failed = false;
+
+  @override
+  void dispose() {
+    argument.dispose();
+    reply.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  RoundProgress snapshot({
+    int? pick,
+    int? clues,
+    int? replyTo,
+    bool? locked,
+    bool? complete,
+  }) => RoundProgress(
+    clues: clues ?? progress.clues,
+    pick: pick ?? progress.pick,
+    argument: argument.text,
+    locked: locked ?? progress.locked,
+    replyTo: replyTo ?? progress.replyTo,
+    reply: reply.text,
+    complete: complete ?? progress.complete,
+  );
+
+  // A slow draft write cannot overwrite a more recent argument or a closed round.
+  Future<void> persist(RoundProgress next) {
+    final serial = ++revision;
+    final store = widget.onSave;
+    final write = writes.then((_) async {
+      if (serial == revision) await store(next);
+    });
+    writes = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> edit(RoundProgress next) async {
+    if (busy || progress.complete) return;
+    setState(() {
+      progress = next;
+      dirty = true;
+      failed = false;
+    });
+    try {
+      await persist(next);
+      if (mounted && !busy && identical(next, progress))
+        setState(() => dirty = false);
+    } catch (_) {
+      if (mounted && !busy && identical(next, progress))
+        setState(() => failed = true);
+    }
+  }
+
+  Future<void> advance({bool leaving = false}) async {
+    if (busy) return;
+    if (progress.complete || (leaving && !dirty)) {
+      Navigator.pop(context, !leaving && widget.hasNext);
+      return;
+    }
+    final next = leaving
+        ? progress
+        : snapshot(locked: true, complete: progress.locked);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => busy = true);
+    try {
+      await persist(next);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          busy = false;
+          dirty = true;
+          failed = true;
+        });
+      return;
+    }
+    if (!mounted) return;
+    if (leaving) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      progress = next;
+      dirty = false;
+      failed = false;
+      busy = false;
+    });
+    HapticFeedback.lightImpact();
+    scroll.jumpTo(0);
+  }
+
+  Future<void> openLink(String url) async {
+    try {
+      if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication))
+        return;
+    } catch (_) {
+      // The platform may lack a browser.
+    }
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('No se pudo abrir el enlace.', 'Could not open the link.'),
+          ),
+        ),
+      );
+  }
+
+  Future<void> copyDefense(String position) async {
+    final round = widget.round;
+    final author = round.voices[progress.replyTo!].author;
+    final replyHeading = tr('Mi réplica a @$author', 'My reply to @$author');
+    final text = [
+      round.copy.title,
+      position,
+      progress.argument,
+      '$replyHeading\n${progress.reply}',
+      round.threadUrl,
+    ].join('\n\n');
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      message = tr('Defensa copiada.', 'Defense copied.');
+    } catch (_) {
+      message = tr(
+        'No se pudo copiar la defensa.',
+        'Could not copy the defense.',
+      );
+    }
+    if (mounted)
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final round = widget.round;
+    final copy = round.copy;
+    final live = round.id.startsWith('hn-');
+    final p = progress;
+    final stages = [
+      tr('Defensa', 'Defense'),
+      tr('Réplica', 'Reply'),
+      tr('Cierre', 'Recap'),
+    ];
+    final stage = p.complete
+        ? 2
+        : p.locked
+        ? 1
+        : 0;
+    final own = tr('Mi propia postura', 'My own position');
+    final positions = [...copy.options, own];
+    final ready =
+        p.complete ||
+        (p.locked
+            ? p.replyTo != null && reply.text.trim().isNotEmpty
+            : p.pick != null && argument.text.trim().isNotEmpty);
+    final action = p.complete
+        ? widget.hasNext
+              ? tr('Siguiente reto', 'Next challenge')
+              : tr('Volver', 'Go back')
+        : p.locked
+        ? tr('Guardar réplica y cerrar', 'Save reply and finish')
+        : tr('Contrastar mi defensa', 'Compare my defense');
+
+    return PopScope(
+      canPop: !dirty && !busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !busy) advance(leaving: true);
+      },
+      child: Scaffold(
+        backgroundColor: _paper,
+        appBar: AppBar(
+          titleSpacing: 0,
+          backgroundColor: _paper,
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: _ink,
+          leading: IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: const BackButtonIcon(),
+            onPressed: busy ? null : () => advance(leaving: true),
+          ),
+          title: Text(
+            round.company,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+              letterSpacing: -.4,
+            ),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 18),
+              child: Row(
+                children: [
+                  for (int i = 0; i < stages.length; i++)
+                    Container(
+                      width: 14,
+                      height: 5,
+                      margin: const EdgeInsetsDirectional.only(end: 3),
+                      color: i <= stage ? _ink : _rule,
+                    ),
+                  const SizedBox(width: 6),
+                  Text(stages[stage], style: _label.copyWith(color: _ink)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: _paper,
+            border: Border(top: BorderSide(color: _rule)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+            child: Align(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 580),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (failed)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          tr(
+                            'No se pudo guardar. Vuelve a intentarlo.',
+                            'Could not save your game. Please try again.',
+                          ),
+                          style: _label,
+                        ),
+                      ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: ready && !busy ? () => advance() : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _orange,
+                          foregroundColor: _ink,
+                          disabledBackgroundColor: const Color(0xFFE0DDD3),
+                          disabledForegroundColor: _muted,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 15,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                action,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              p.locked && !p.complete
+                                  ? Icons.check
+                                  : Icons.arrow_forward,
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  Text(copy.topic, style: _label),
+                  const SizedBox(height: 6),
+                  Semantics(
+                    header: true,
+                    child: Text(copy.title, style: _headline),
+                  ),
+                  const SizedBox(height: 16),
+                  if (!p.locked) ...[
+                    Text(copy.setup, style: _reading),
+                    _link(
+                      tr(
+                        'Leer el artículo original',
+                        'Read the original article',
+                      ),
+                      round.sourceUrl,
+                    ),
+                    if (live)
+                      ExpansionTile(
+                        key: PageStorageKey('preview-${round.id}'),
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(
+                          tr(
+                            'Consultar las dos intervenciones',
+                            'Read both comments',
+                          ),
+                          style: _label.copyWith(color: _ink),
+                        ),
+                        children: [
+                          for (final voice in round.voices)
+                            _VoiceCard(
+                              author: voice.author,
+                              body: voice.text,
+                              live: true,
+                              selected: false,
+                              choose: null,
+                              readOriginal: () => openLink(voice.url),
+                            ),
+                        ],
+                      ),
+                    for (int i = 0; i < p.clues; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Semantics(
+                          liveRegion: i == p.clues - 1,
+                          child: Text(
+                            copy.clues[i],
+                            style: _reading.copyWith(color: _muted),
+                          ),
+                        ),
+                      ),
+                    if (p.clues < copy.clues.length)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          style: _textButton(),
+                          icon: const Icon(Icons.add, size: 16),
+                          label: Text(
+                            tr('Leer más contexto', 'Read more context'),
+                          ),
+                          onPressed: busy
+                              ? null
+                              : () => edit(snapshot(clues: p.clues + 1)),
+                        ),
+                      ),
+                    const Divider(height: 28, color: _rule),
+                    _heading(copy.prompt),
+                    const SizedBox(height: 10),
+                    for (int i = 0; i < positions.length; i++)
+                      _Choice(
+                        key: ValueKey('position-$i'),
+                        text: positions[i],
+                        selected: p.pick == i,
+                        glyph: i == 2 ? Icons.edit_outlined : null,
+                        letter: i == 0 ? 'A' : 'B',
+                        onTap: busy ? null : () => edit(snapshot(pick: i)),
+                      ),
+                    const SizedBox(height: 14),
+                    _writing(
+                      controller: argument,
+                      label: tr('Tu argumento', 'Your argument'),
+                      hint: tr(
+                        '¿Qué priorizas y qué coste aceptarías?',
+                        'What matters most, and what cost would you accept?',
+                      ),
+                    ),
+                  ] else ...[
+                    if (p.complete) ...[
+                      _statement(
+                        label: tr('Tu defensa', 'Your defense'),
+                        title: positions[p.pick!],
+                        text: p.argument,
+                        dark: false,
+                      ),
+                      const SizedBox(height: 10),
+                      _statement(
+                        label: tr(
+                          'Tu réplica a @${round.voices[p.replyTo!].author}',
+                          'Your reply to @${round.voices[p.replyTo!].author}',
+                        ),
+                        text: p.reply,
+                        dark: true,
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => copyDefense(positions[p.pick!]),
+                          style: _textButton(),
+                          icon: const Icon(Icons.copy_outlined, size: 17),
+                          label: Text(
+                            tr('Copiar mi defensa', 'Copy my defense'),
+                          ),
+                        ),
+                      ),
+                    ] else
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 12),
+                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                        expandedAlignment: Alignment.centerLeft,
+                        title: Text(
+                          tr('Releer mi defensa', 'Read my defense'),
+                          style: _label.copyWith(color: _ink),
+                        ),
+                        children: [
+                          Text(
+                            positions[p.pick!],
+                            style: _reading.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(p.argument, style: _reading),
+                        ],
+                      ),
+                    if (copy.reveal.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _heading(tr('Lo que ocurrió', 'What happened')),
+                      const SizedBox(height: 6),
+                      Text(copy.reveal, style: _reading),
+                    ],
+                    _link(
+                      tr(
+                        'Leer el artículo original',
+                        'Read the original article',
+                      ),
+                      round.sourceUrl,
+                    ),
+                    const Divider(height: 20, color: _rule),
+                    _heading(
+                      tr(
+                        'En el hilo de Hacker News',
+                        'From the Hacker News thread',
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (copy.debate.isNotEmpty)
+                      Text(copy.debate, style: _reading),
+                    if (!p.complete)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          tr(
+                            'Elige a quién responder.',
+                            'Choose whom to reply to.',
+                          ),
+                          style: _label,
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    for (final (i, voice) in round.voices.indexed)
+                      _VoiceCard(
+                        author: voice.author,
+                        body: voice.text,
+                        live: live,
+                        selected: p.replyTo == i,
+                        choose: p.complete || busy
+                            ? null
+                            : () => edit(snapshot(replyTo: i)),
+                        readOriginal: () => openLink(voice.url),
+                      ),
+                    if (!p.complete) ...[
+                      const SizedBox(height: 10),
+                      _writing(
+                        controller: reply,
+                        label: p.replyTo == null
+                            ? tr('Tu réplica', 'Your reply')
+                            : tr(
+                                'Tu réplica a @${round.voices[p.replyTo!].author}',
+                                'Your reply to @${round.voices[p.replyTo!].author}',
+                              ),
+                        hint: tr(
+                          '¿Qué mantienes o cambiarías de tu decisión?',
+                          'What would you keep or change about your decision?',
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr(
+                          'La réplica se guarda en tu partida.',
+                          'Your reply stays in your game.',
+                        ),
+                        style: _label,
+                      ),
+                    ],
+                    _link(
+                      tr('Abrir el hilo completo', 'Open the full thread'),
+                      round.threadUrl,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _writing({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+  }) => TextField(
+    controller: controller,
+    readOnly: busy,
+    minLines: 3,
+    maxLines: 8,
+    onChanged: (_) => edit(snapshot()),
+    textCapitalization: TextCapitalization.sentences,
+    style: _reading,
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: hint,
+      alignLabelWithHint: true,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      filled: true,
+      fillColor: const Color(0xFFFCFAF4),
+      labelStyle: _label,
+      hintStyle: _reading.copyWith(color: _muted),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: _rule),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: _ink, width: 2),
+      ),
+    ),
+  );
+
+  Widget _link(String text, String url) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton.icon(
+      onPressed: () => openLink(url),
+      style: _textButton(),
+      icon: const Icon(Icons.open_in_new, size: 16),
+      label: Text(text),
+    ),
+  );
+}
+
+ButtonStyle _textButton() => TextButton.styleFrom(
+  foregroundColor: _ink,
+  minimumSize: const Size(48, 48),
+  padding: const EdgeInsets.symmetric(horizontal: 3),
+  textStyle: _label,
+);
+
+Widget _heading(String text) => Semantics(
+  header: true,
+  child: Text(
+    text,
+    style: _headline.copyWith(fontSize: 23, letterSpacing: -.4),
+  ),
+);
+
+Widget _statement({
+  required String label,
+  String? title,
+  required String text,
+  required bool dark,
+}) {
+  final color = dark ? _paper : _ink;
+  return Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: dark ? _ink : const Color(0xFFFCFAF4),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: dark ? _ink : _rule),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: _label.copyWith(
+            color: dark ? const Color(0xFFFFA47E) : _muted,
+          ),
+        ),
+        const SizedBox(height: 5),
+        if (title != null)
+          Text(
+            title,
+            style: _reading.copyWith(color: color, fontWeight: FontWeight.bold),
+          ),
+        Text(text, style: _reading.copyWith(color: color)),
+      ],
+    ),
+  );
+}
+
+class _Choice extends StatelessWidget {
+  final String text, letter;
+  final bool selected;
+  final IconData? glyph;
+  final VoidCallback? onTap;
+  const _Choice({
+    super.key,
+    required this.text,
+    required this.letter,
+    required this.selected,
+    required this.onTap,
+    this.glyph,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Semantics(
+      selected: selected,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      label: text,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? _ink : const Color(0xFFFCFAF4),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: selected ? _ink : _rule),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? _orange : Colors.transparent,
+                    border: Border.all(color: selected ? _orange : _rule),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: glyph != null
+                      ? Icon(glyph, color: _ink, size: 15)
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            letter,
+                            style: _label.copyWith(color: _ink),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: _reading.copyWith(
+                      color: selected ? _paper : _ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 5),
+                  const Icon(Icons.check, color: _orange, size: 19),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _VoiceCard extends StatelessWidget {
+  final String author, body;
+  final bool live, selected;
+  final VoidCallback? choose;
+  final VoidCallback readOriginal;
+  const _VoiceCard({
+    required this.author,
+    required this.body,
+    required this.live,
+    required this.selected,
+    required this.choose,
+    required this.readOriginal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = selected ? _paper : _ink;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: selected ? _ink : _rule),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        color: selected ? _ink : const Color(0xFFFCFAF4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              selected: selected,
+              button: choose != null,
+              inMutuallyExclusiveGroup: choose != null,
+              child: InkWell(
+                onTap: choose,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '@$author',
+                              style: _reading.copyWith(
+                                color: foreground,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (choose != null || selected)
+                            Icon(
+                              selected
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: selected ? _orange : _muted,
+                              size: 20,
+                            ),
+                        ],
+                      ),
+                      Text(
+                        live
+                            ? tr('Comentario original', 'Original comment')
+                            : tr(
+                                'Paráfrasis del comentario',
+                                'Comment paraphrase',
+                              ),
+                        style: _label.copyWith(
+                          color: selected ? const Color(0xFFD8D5C9) : _muted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(body, style: _reading.copyWith(color: foreground)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: TextButton.icon(
+                  onPressed: readOriginal,
+                  style: _textButton().copyWith(
+                    foregroundColor: WidgetStatePropertyAll(foreground),
+                  ),
+                  icon: const Icon(Icons.open_in_new, size: 15),
+                  label: Text(
+                    tr('Comentario de @$author', 'Comment by @$author'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

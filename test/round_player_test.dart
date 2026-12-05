@@ -1,0 +1,337 @@
+import 'dart:async';
+
+import 'package:casegen/language.dart';
+import 'package:casegen/round_player.dart';
+import 'package:casegen/rounds.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+CaseRound fixture({bool live = false}) {
+  final copy = {
+    'setup': 'El equipo tiene que decidir si publica la nueva interfaz.',
+    'topic': 'Diseño',
+    'title': 'Una interfaz en pruebas',
+    'prompt': '¿Qué decisión defenderías?',
+    'options': ['Ampliar la prueba', 'Publicar para todos'],
+    'clues': live
+        ? <String>[]
+        : ['Hay un prototipo.', 'Hay un equipo de soporte.'],
+    'reveal': live ? '' : 'La empresa amplió la prueba.',
+    'debate': live ? '' : 'Las pruebas y los plazos dividen el hilo.',
+  };
+  return CaseRound.fromJson({
+    'id': live ? 'hn-123' : 'prueba',
+    'company': 'Equipo de diseño',
+    'tags': ['design'],
+    'date': '2026-12-01',
+    'sourceUrl': 'https://example.org/article',
+    'threadUrl': 'https://news.ycombinator.com/item?id=123',
+    'es': copy,
+    'en': {...copy, 'title': 'An interface under test'},
+    'voices': [
+      for (final (author, id) in [('one', 124), ('two', 125)])
+        {
+          'author': author,
+          'url': 'https://news.ycombinator.com/item?id=$id',
+          'es': 'Intervención de $author.',
+          'en': 'Comment from $author.',
+        },
+    ],
+  });
+}
+
+Future<void> mount(
+  WidgetTester tester,
+  CaseRound round,
+  RoundProgress initial,
+  Future<void> Function(RoundProgress) save, {
+  bool hasNext = true,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: RoundPlayer(
+        key: UniqueKey(),
+        round: round,
+        initial: initial,
+        onSave: save,
+        hasNext: hasNext,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> touch(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> write(WidgetTester tester, String value) async {
+  final input = find.byType(TextField);
+  await tester.ensureVisible(input);
+  await tester.enterText(input, value);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() {
+    appLanguage.value = 'es';
+  });
+  tearDown(() {
+    appLanguage.value = 'es';
+  });
+
+  testWidgets(
+    'Conserva la defensa y la réplica, identifica al autor y copia el cierre',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final round = fixture();
+      var saved = const RoundProgress();
+      var saves = 0;
+      Future<void> store(RoundProgress next) async {
+        saved = next;
+        saves++;
+      }
+
+      await mount(tester, round, saved, store);
+      expect(find.text('Leer el artículo original'), findsOneWidget);
+      expect(find.text('Consultar las dos intervenciones'), findsNothing);
+      expect(find.text('@one'), findsNothing);
+      expect(find.text(round.copy.reveal), findsNothing);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+
+      await touch(tester, find.text('Leer más contexto'));
+      await touch(tester, find.text('Leer más contexto'));
+      expect(find.text(round.copy.clues.last), findsOneWidget);
+      expect(find.text('Leer más contexto'), findsNothing);
+      await touch(tester, find.byKey(const ValueKey('position-1')));
+      await touch(tester, find.byKey(const ValueKey('position-2')));
+      await write(tester, 'Haría dos pilotos por ciudad.');
+      expect(saved.pick, 2);
+      expect(saved.clues, 2);
+      expect(saved.locked, isFalse);
+
+      await mount(tester, round, saved, store);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        saved.argument,
+      );
+      await touch(tester, find.text('Contrastar mi defensa'));
+      expect(saved.locked, isTrue);
+      expect(saved.complete, isFalse);
+      expect(find.text(round.copy.reveal), findsOneWidget);
+      expect(find.text('Comentario de @one'), findsOneWidget);
+      expect(find.text('Comentario de @two'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await touch(tester, find.text('@two'));
+      await write(tester, 'Mediría también el coste de asistencia.');
+      expect(saved.replyTo, 1);
+      expect(saved.complete, isFalse);
+
+      await mount(tester, round, saved, store);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        saved.reply,
+      );
+      await touch(tester, find.text('Guardar réplica y cerrar'));
+      expect(saved.complete, isTrue);
+      final finalSaves = saves;
+      await mount(tester, round, saved, store);
+      expect(find.text(saved.argument), findsOneWidget);
+      expect(find.text(saved.reply), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Siguiente reto'), findsOneWidget);
+      expect(saves, finalSaves);
+
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = call.arguments['text'];
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await touch(tester, find.text('Copiar mi defensa'));
+      for (final fragment in [
+        round.copy.title,
+        saved.argument,
+        saved.reply,
+        '@two',
+        round.threadUrl,
+      ]) {
+        expect(copied, contains(fragment));
+      }
+    },
+  );
+
+  testWidgets(
+    'Las rondas del foro identifican el original inglés sin inventar un desenlace',
+    (tester) async {
+      appLanguage.value = 'en';
+      final round = fixture(live: true);
+      await mount(tester, round, const RoundProgress(), (_) async {});
+      expect(find.text('Read the original article'), findsOneWidget);
+      expect(find.text('Read more context'), findsNothing);
+      expect(find.text('@one'), findsNothing);
+      await touch(tester, find.text('Read both comments'));
+      for (final voice in round.voices) {
+        expect(find.text('@${voice.author}'), findsOneWidget);
+        expect(find.text(voice.text), findsOneWidget);
+        expect(find.text('Comment by @${voice.author}'), findsOneWidget);
+      }
+      await touch(tester, find.text('Read both comments'));
+      expect(find.text('@two'), findsNothing);
+      await mount(
+        tester,
+        round,
+        const RoundProgress(
+          pick: 0,
+          argument: 'Run the trial',
+          locked: true,
+          replyTo: 0,
+          reply: 'Use a smaller trial',
+          complete: true,
+        ),
+        (_) async {},
+        hasNext: false,
+      );
+      await tester.scrollUntilVisible(find.text('@one'), 200);
+      expect(find.text('Original comment'), findsWidgets);
+      expect(find.text('What happened'), findsNothing);
+      expect(find.text('Go back'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Un error al guardar permite reintentar sin revelar comentarios antes de tiempo',
+    (tester) async {
+      final gate = Completer<void>();
+      final states = <RoundProgress>[];
+      bool failing = true;
+      final round = fixture();
+      await mount(
+        tester,
+        round,
+        const RoundProgress(pick: 0, argument: 'Mi defensa'),
+        (next) async {
+          states.add(next);
+          if (failing) {
+            await gate.future;
+            throw StateError('offline');
+          }
+        },
+      );
+      await tester.tap(find.text('Contrastar mi defensa'));
+      await tester.pump();
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      expect(find.text('@one'), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No se pudo guardar. Vuelve a intentarlo.'),
+        findsOneWidget,
+      );
+      failing = false;
+      await touch(tester, find.text('Contrastar mi defensa'));
+      expect(find.text('@one'), findsOneWidget);
+      expect(states.last.argument, 'Mi defensa');
+      expect(states.last.locked, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Al volver con una escritura en curso se guarda la última revisión',
+    (tester) async {
+      final gate = Completer<void>();
+      final stored = <String>[];
+      await tester.binding.setSurfaceSize(const Size(430, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoundPlayer(
+                    round: fixture(),
+                    hasNext: false,
+                    initial: const RoundProgress(pick: 0),
+                    onSave: (next) async {
+                      await gate.future;
+                      stored.add(next.argument);
+                    },
+                  ),
+                ),
+              ),
+              child: const Text('Volver a la partida'),
+            ),
+          ),
+        ),
+      );
+      await touch(tester, find.text('Volver a la partida'));
+      await write(tester, 'Primera versión');
+      await write(tester, 'Mi argumento revisado');
+      await tester.tap(find.byType(BackButtonIcon));
+      await tester.pump();
+      expect(find.text('Volver a la partida'), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Volver a la partida'), findsOneWidget);
+      expect(stored.last, 'Mi argumento revisado');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Un cierre reabierto navega al reto siguiente una sola vez', (
+    tester,
+  ) async {
+    bool? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoundPlayer(
+                    round: fixture(),
+                    hasNext: true,
+                    initial: const RoundProgress(
+                      pick: 1,
+                      locked: true,
+                      argument: 'Publicar',
+                      replyTo: 0,
+                      reply: 'De acuerdo',
+                      complete: true,
+                    ),
+                    onSave: (_) => throw StateError('Already complete'),
+                  ),
+                ),
+              );
+            },
+            child: const Text('Abrir'),
+          ),
+        ),
+      ),
+    );
+    await touch(tester, find.text('Abrir'));
+    await touch(tester, find.text('Siguiente reto'));
+    expect(result, isTrue);
+    expect(find.text('Abrir'), findsOneWidget);
+  });
+}
