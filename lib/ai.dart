@@ -65,12 +65,7 @@ class Connection {
     }),
   );
 
-  Map<String, Object?> payload(
-    BusinessCase c,
-    String answer, {
-    List<Map<String, String>>? interview,
-    List<Map<String, String>> reviewInterview = const [],
-  }) => {
+  Map<String, Object?> chatPayload(List<Map<String, String>> messages) => {
     'model': model,
     'stream': true,
     if (url.toString() == groqEndpoint && model == groqModel) ...{
@@ -80,7 +75,16 @@ class Connection {
       'reasoning_effort': 'high',
       'reasoning_format': 'parsed',
     },
-    'messages': interview != null
+    'messages': messages,
+  };
+
+  Map<String, Object?> payload(
+    BusinessCase c,
+    String answer, {
+    List<Map<String, String>>? interview,
+    List<Map<String, String>> reviewInterview = const [],
+  }) => chatPayload(
+    interview != null
         ? [
             {
               'role': 'system',
@@ -141,7 +145,7 @@ class Connection {
               }),
             },
           ],
-  };
+  );
 }
 
 class ReviewError implements Exception {
@@ -187,6 +191,39 @@ Stream<String> completionText(Stream<List<int>> bytes) async* {
       'The response was interrupted. You can request it again.',
     ),
   );
+}
+
+Stream<String> streamChatCompletion(
+  HttpClient http,
+  Connection config,
+  Map<String, Object?> payload, {
+  Duration timeout = const Duration(seconds: 45),
+}) async* {
+  final req = await http
+      .postUrl(checkedEndpoint(config.url.toString()))
+      .timeout(timeout);
+  req.followRedirects = false;
+  req.headers.contentType = ContentType.json;
+  req.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.key}');
+  req.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+  req.add(utf8.encode(jsonEncode(payload)));
+  final res = await req.close().timeout(timeout);
+  if (res.statusCode != 200)
+    throw ReviewError(switch (res.statusCode) {
+      401 || 403 => tr(
+        'Comprueba la clave y los permisos del modelo en Conexión de IA.',
+        'Check the key and model permissions in Settings.',
+      ),
+      429 => tr(
+        'El proveedor ha limitado las solicitudes. Revisa tu cuota o inténtalo más tarde.',
+        'The provider is rate limiting requests. Check your quota or try again later.',
+      ),
+      _ => tr(
+        'El proveedor respondió con HTTP ${res.statusCode}. Comprueba el destino y el modelo.',
+        'The provider returned HTTP ${res.statusCode}. Check the endpoint and model.',
+      ),
+    });
+  yield* completionText(res.timeout(timeout));
 }
 
 Future<bool?> openAiSettings(BuildContext context) => Navigator.push<bool>(
@@ -318,8 +355,8 @@ class _AiSettingsState extends State<AiSettings> {
           ),
           Text(
             tr(
-              'La clave se guarda en este dispositivo. Cada revisión se factura en tu cuenta del proveedor.',
-              'Your key stays on this device. Reviews are billed to your provider account.',
+              'La clave se guarda en este dispositivo. El coste de los debates, las entrevistas y las revisiones depende de tu plan con el proveedor.',
+              'Your key is stored on this device. The cost of debates, interviews and reviews depends on your plan with the provider.',
             ),
           ),
           const SizedBox(height: 20),
@@ -569,40 +606,18 @@ class _AiReviewState extends State<AiReview> {
       const timeout = Duration(seconds: 45);
       final http = HttpClient()..connectionTimeout = timeout;
       client = http;
-      final req = await http.postUrl(config.url).timeout(timeout);
-      req.followRedirects = false;
-      req.headers.contentType = ContentType.json;
-      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config.key}');
-      req.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
-      req.add(
-        utf8.encode(
-          jsonEncode(
-            config.payload(
-              widget.c.localized(appLanguage.value),
-              input,
-              interview: turns,
-              reviewInterview: widget.reviewInterview,
-            ),
-          ),
-        ),
+      final payload = config.payload(
+        widget.c.localized(appLanguage.value),
+        input,
+        interview: turns,
+        reviewInterview: widget.reviewInterview,
       );
-      final res = await req.close().timeout(timeout);
-      if (res.statusCode != 200)
-        throw ReviewError(switch (res.statusCode) {
-          401 || 403 => tr(
-            'Comprueba la clave y los permisos del modelo en Conexión de IA.',
-            'Check the key and model permissions in Settings.',
-          ),
-          429 => tr(
-            'El proveedor ha limitado las solicitudes. Revisa tu cuota o inténtalo más tarde.',
-            'The provider is rate limiting requests. Check your quota or try again later.',
-          ),
-          _ => tr(
-            'El proveedor respondió con HTTP ${res.statusCode}. Comprueba el destino y el modelo.',
-            'The provider returned HTTP ${res.statusCode}. Check the endpoint and model.',
-          ),
-        });
-      await for (final part in completionText(res.timeout(timeout))) {
+      await for (final part in streamChatCompletion(
+        http,
+        config,
+        payload,
+        timeout: timeout,
+      )) {
         if (!mounted) return;
         setState(() => reply += part);
       }

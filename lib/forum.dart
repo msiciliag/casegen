@@ -178,6 +178,22 @@ class _ForumState extends State<Forum> {
             round: current,
             initial: saved[current.id]?.progress ?? const RoundProgress(),
             hasNext: hasNext,
+            finishInBackground: (pending, received) async {
+              final updated = await store.finishPending(
+                current.id,
+                pending,
+                received,
+              );
+              if (updated &&
+                  mounted &&
+                  identical(saved[current.id]?.progress, pending)) {
+                setState(
+                  () => saved[current.id] = SavedRound(current, received),
+                );
+              }
+              // A newer defense or a deletion also settles this old request.
+              return true;
+            },
             onSave: (p) async {
               await store.save(current, p);
               if (mounted)
@@ -595,11 +611,7 @@ class _ForumState extends State<Forum> {
             s.round.copy.title,
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-          subtitle: Text(
-            s.progress.complete
-                ? tr('Defensa y réplica', 'Defense and reply')
-                : tr('En curso', 'In progress'),
-          ),
+          subtitle: Text(_notebookStatus(s.progress)),
           trailing: IconButton(
             tooltip: tr('Borrar defensa', 'Delete defense'),
             icon: const Icon(Icons.delete_outline, size: 20),
@@ -637,6 +649,21 @@ class _ForumState extends State<Forum> {
       ),
     ],
   );
+
+  String _notebookStatus(RoundProgress progress) {
+    if (progress.debateDraft.isNotEmpty) {
+      return tr('Debate con IA · Borrador', 'AI debate · Draft');
+    }
+    if (progress.debatePending) {
+      return tr('Debate con IA · Pendiente', 'AI debate · Pending');
+    }
+    if (progress.debateTurns.isNotEmpty) {
+      return tr('Defensa y debate con IA', 'Defense and AI debate');
+    }
+    return progress.complete
+        ? tr('Defensa y réplica', 'Defense and reply')
+        : tr('En curso', 'In progress');
+  }
 }
 
 class TopicSheet extends StatefulWidget {

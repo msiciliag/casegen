@@ -8,6 +8,39 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final data = File(RoundStore.asset).readAsStringSync();
   final rounds = RoundEdition.parse(data).rounds;
+  test('Old defenses reopen and the new exchange survives a restart', () {
+    final old = {
+      'clues': 1,
+      'pick': 0,
+      'replyTo': 1,
+      'argument': 'Improve the client',
+      'reply': 'What is missing from Gmail?',
+      'locked': true,
+      'complete': true,
+    };
+    final previous = RoundProgress.fromJson(old);
+    expect(previous.reply, old['reply']);
+    expect(previous.debateTurns, isEmpty);
+    expect(previous.debateDraft, isEmpty);
+    expect(previous.debatePending, isFalse);
+    final extended = RoundProgress.fromJson({
+      ...old,
+      'debateTurns': [
+        {'role': 'assistant', 'text': 'What would you test first?'},
+        {'role': 'user', 'text': 'I would test the filters.'},
+      ],
+      'debateDraft': 'Start with existing users.',
+      'debatePending': true,
+    });
+    final reopened = RoundProgress.fromJson(
+      jsonDecode(jsonEncode(extended.toJson())),
+    );
+    expect(reopened.debateTurns.map((t) => t.role), ['assistant', 'user']);
+    expect(reopened.debateTurns.last.text, 'I would test the filters.');
+    expect(reopened.debateDraft, extended.debateDraft);
+    expect(reopened.debatePending, isTrue);
+    expect(reopened.reply, previous.reply);
+  });
   test('Custom topics match whole Unicode phrases and literal punctuation', () {
     final story = RadarStory.parse({
       'id': 42,

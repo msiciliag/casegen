@@ -118,6 +118,7 @@ class RadarComment {
 }
 
 typedef RadarEdition = ({DateTime fetched, List<RadarStory> stories});
+typedef VoiceEvidence = ({String text, bool isOriginal});
 
 class RadarApi {
   final http.Client Function()? createClient;
@@ -139,13 +140,70 @@ class RadarApi {
     return jsonDecode(utf8.decode(bytes));
   }
 
-  Future<T> _using<T>(Future<T> Function(http.Client) work) async {
+  Future<T> _using<T>(
+    Future<T> Function(http.Client) work, {
+    Duration timeout = const Duration(seconds: 18),
+  }) async {
     final client = createClient?.call() ?? http.Client();
     try {
-      return await work(client).timeout(const Duration(seconds: 18));
+      return await work(client).timeout(timeout);
     } finally {
       client.close();
     }
+  }
+
+  /// Provides the selected author's words, or the localized editorial paraphrase.
+  Future<VoiceEvidence> voiceEvidence(
+    CaseRound round,
+    int voiceIndex, {
+    required String language,
+  }) async {
+    final voice = round.voices[voiceIndex];
+    final threadId = int.parse(
+      Uri.parse(round.threadUrl).queryParameters['id']!,
+    );
+    final commentId = int.parse(Uri.parse(voice.url).queryParameters['id']!);
+    final fallback = (
+      text: language == 'en' ? voice.en : voice.es,
+      isOriginal: false,
+    );
+    if (commentId <= 0 || threadId <= 0 || commentId == threadId)
+      return fallback;
+    if (round.id == 'hn-$threadId' && voice.en == voice.es) {
+      // The live edition captured this excerpt with its author and thread.
+      return (text: voice.en, isOriginal: true);
+    }
+    try {
+      final original = await _using((client) async {
+        var id = commentId;
+        final seen = <int>{};
+        String? words;
+        while (id > 0 && seen.length < 32 && seen.add(id)) {
+          final item = await _get(client, 'item/$id');
+          if (item is! Map || item['id'] is! int || item['id'] != id)
+            return null;
+          if (id == threadId) return _visible(item, 'story') ? words : null;
+          if (item['type'] != 'comment' || item['parent'] is! int) return null;
+          if (id == commentId) {
+            if (!_visible(item, 'comment') ||
+                item['by'] != voice.author ||
+                item['text'] is! String)
+              return null;
+            final body = _plainText(item['text']);
+            if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(body) ||
+                const {'[deleted]', '[dead]', '[flagged]'}.contains(body))
+              return null;
+            words = _excerpt(body, 4000);
+          }
+          id = item['parent'] as int;
+        }
+        return null;
+      }, timeout: const Duration(seconds: 6));
+      if (original != null) return (text: original, isOriginal: true);
+    } on Exception {
+      // Network failures and malformed responses leave the saved copy usable.
+    }
+    return fallback;
   }
 
   Future<({List<RadarStory> stories, bool partial})> _stories(

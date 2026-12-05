@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:casegen/language.dart';
@@ -60,6 +61,115 @@ RadarApi fixture(Map<String, dynamic> items) => RadarApi(
 );
 
 void main() {
+  group('Selected voice evidence', () {
+    final live = radarRound(RadarStory.parse(story(1))!, const [
+      RadarComment(21, 'seltzered_', 'Saved excerpt from the selected author.'),
+      RadarComment(22, 'other', 'Another participant’s original words.'),
+    ]);
+    final curated = CaseRound.fromJson({
+      ...live.data,
+      'id': 'curated',
+      'voices': [
+        {
+          ...live.data['voices'][0],
+          'es': 'Paráfrasis ES.',
+          'en': 'Paraphrase EN.',
+        },
+        live.data['voices'][1],
+      ],
+    });
+    final items = {
+      '/v0/item/21.json': reply(
+        21,
+        'seltzered_',
+        '<p>Labels &amp; filters.</p>',
+        parent: 8,
+      ),
+      '/v0/item/8.json': reply(
+        8,
+        'parent',
+        'The parent has a separate opinion.',
+      ),
+      '/v0/item/1.json': story(1),
+    };
+
+    test(
+      'only reads the selected author and checks the full ancestry',
+      () async {
+        final result = await fixture(
+          items,
+        ).voiceEvidence(curated, 0, language: 'es');
+        expect(result, (text: 'Labels & filters.', isOriginal: true));
+        final direct = fixture({
+          ...items,
+          '/v0/item/21.json': reply(21, 'seltzered_', 'Direct reply.'),
+        });
+        expect(await direct.voiceEvidence(curated, 0, language: 'en'), (
+          text: 'Direct reply.',
+          isOriginal: true,
+        ));
+      },
+    );
+
+    test(
+      'invalid identity, ancestry, content and offline use the labelled paraphrase',
+      () async {
+        for (final (path, replacement) in [
+          ('/v0/item/21.json', reply(21, 'someone_else', 'I use Gmail.')),
+          ('/v0/item/21.json', reply(999, 'seltzered_', 'Unrelated comment.')),
+          (
+            '/v0/item/21.json',
+            reply(21, 'seltzered_', '<script>removed</script>'),
+          ),
+          (
+            '/v0/item/21.json',
+            {...items['/v0/item/21.json']!, 'deleted': true},
+          ),
+          ('/v0/item/8.json', story(8)),
+          ('/v0/item/8.json', reply(8, 'parent', 'Cycle', parent: 21)),
+          ('/v0/item/1.json', reply(1, 'other', 'Unexpected root')),
+        ]) {
+          expect(
+            await fixture({
+              ...items,
+              path: replacement,
+            }).voiceEvidence(curated, 0, language: 'es'),
+            (text: 'Paráfrasis ES.', isOriginal: false),
+          );
+        }
+        final offline = RadarApi(
+          createClient: () => MockClient((_) async => http.Response('', 503)),
+        );
+        expect(await offline.voiceEvidence(curated, 0, language: 'en'), (
+          text: 'Paraphrase EN.',
+          isOriginal: false,
+        ));
+      },
+    );
+
+    testWidgets('a slow request returns the saved paraphrase', (tester) async {
+      final response = Completer<http.Response>();
+      final api = RadarApi(
+        createClient: () => MockClient((_) => response.future),
+      );
+      final evidence = api.voiceEvidence(curated, 0, language: 'es');
+      await tester.pump(const Duration(seconds: 7));
+      expect(await evidence, (text: 'Paráfrasis ES.', isOriginal: false));
+      response.complete(http.Response('null', 200));
+      await tester.pump();
+    });
+
+    test('a live round uses the saved original offline', () async {
+      final api = RadarApi(
+        createClient: () => throw StateError('Unexpected HTTP request'),
+      );
+      expect(await api.voiceEvidence(live, 1, language: 'es'), (
+        text: live.voices[1].en,
+        isOriginal: true,
+      ));
+    });
+  });
+
   test(
     'HN items preserve rank, bound parallel requests and skip missing or removed stories',
     () async {

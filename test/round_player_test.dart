@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:casegen/ai.dart' show Connection, groqEndpoint, groqModel;
 import 'package:casegen/language.dart';
 import 'package:casegen/round_player.dart';
 import 'package:casegen/rounds.dart';
@@ -75,6 +76,51 @@ Future<void> write(WidgetTester tester, String value) async {
   await tester.pumpAndSettle();
 }
 
+const _closed = RoundProgress(
+  pick: 0,
+  argument: 'Ampliaría la prueba',
+  locked: true,
+  replyTo: 1,
+  reply: 'Mediría también el coste',
+  complete: true,
+);
+
+Future<void> mountDebate(
+  WidgetTester tester,
+  RoundProgress initial,
+  Future<void> Function(RoundProgress) store,
+  Future<String> Function(Connection, CaseRound, RoundProgress) respond, {
+  bool connected = true,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: RoundPlayer(
+        key: UniqueKey(),
+        round: fixture(),
+        hasNext: true,
+        initial: initial,
+        onSave: store,
+        requestReply: respond,
+        readConnection: () async => connected
+            ? Connection(Uri.parse(groqEndpoint), groqModel, 'mock-key')
+            : null,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> pressDebate(WidgetTester tester, String label) async {
+  final finder = find.text(label);
+  await tester.scrollUntilVisible(
+    finder,
+    180,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     appLanguage.value = 'es';
@@ -142,7 +188,7 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
         saved.reply,
       );
-      await touch(tester, find.text('Guardar réplica y cerrar'));
+      await touch(tester, find.text('Guardar mi réplica'));
       expect(saved.complete, isTrue);
       final finalSaves = saves;
       await mount(tester, round, saved, store);
@@ -396,6 +442,238 @@ void main() {
       expect(find.text('Portada'), findsOneWidget);
       expect(stored?.argument, 'Nueva defensa');
       expect(stored?.locked, isFalse);
+    },
+  );
+
+  testWidgets(
+    'La simulación conserva tres turnos y admite una respuesta final sin conexión',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var saved = _closed;
+      var calls = 0;
+      Future<void> store(RoundProgress p) async {
+        saved = p;
+      }
+
+      Future<String> respond(
+        Connection c,
+        CaseRound round,
+        RoundProgress p,
+      ) async {
+        expect(c.url.host, 'api.groq.com');
+        expect(p.debatePending, isTrue);
+        expect(p.debateDraft, isEmpty);
+        expect(p.replyTo, 1);
+        expect(p.reply, _closed.reply);
+        expect(p.debateTurns.length, calls * 2);
+        if (calls > 0) expect(p.debateTurns.last.text, 'Contestación $calls');
+        calls++;
+        return 'Objeción $calls';
+      }
+
+      await mountDebate(tester, saved, store, respond);
+      expect(find.text('Simulación con IA'), findsOneWidget);
+      expect(find.textContaining('api.groq.com'), findsOneWidget);
+      expect(find.text('Ver comentario de @two'), findsOneWidget);
+      expect(calls, 0);
+      await pressDebate(tester, 'Pedir un contraargumento');
+      expect(saved.debateTurns.single.text, 'Objeción 1');
+      await write(tester, 'Contestación 1');
+      expect(saved.debateDraft, 'Contestación 1');
+      await mountDebate(tester, saved, store, respond);
+      expect(calls, 1);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Contestación 1',
+      );
+      await pressDebate(tester, 'Responder y pedir otro turno');
+      await write(tester, 'Contestación 2');
+      await pressDebate(tester, 'Guardar mi respuesta en el cuaderno');
+      expect(calls, 2);
+      expect(saved.debateTurns.last.role, 'user');
+      await pressDebate(tester, 'Pedir otro contraargumento');
+      expect(calls, 3);
+      await mountDebate(tester, saved, store, respond, connected: false);
+      await write(tester, 'Mi respuesta final');
+      await pressDebate(tester, 'Guardar mi respuesta en el cuaderno');
+      expect(saved.debateDraft, isEmpty);
+      expect(saved.debateTurns.map((t) => t.role), [
+        'assistant',
+        'user',
+        'assistant',
+        'user',
+        'assistant',
+        'user',
+      ]);
+      expect(saved.debateTurns.last.text, 'Mi respuesta final');
+      expect(find.text('Pedir otro contraargumento'), findsNothing);
+      expect(calls, 3);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = call.arguments['text'];
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await pressDebate(tester, 'Copiar mi defensa');
+      for (final text in [
+        'Simulación con IA',
+        'Contraargumento de la IA',
+        'Objeción 1',
+        'Mi respuesta final',
+      ]) {
+        expect(copied, contains(text));
+      }
+    },
+  );
+
+  testWidgets(
+    'Reabrir y reintentar guardado reutilizan la petición ya iniciada',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var saved = _closed;
+      final provider = Completer<String>();
+      var failWrite = true;
+      var calls = 0;
+      Future<void> store(RoundProgress p) async {
+        if (p.debateTurns.isNotEmpty && failWrite)
+          throw StateError('Disk full');
+        saved = p;
+      }
+
+      Future<String> respond(Connection c, CaseRound round, RoundProgress p) {
+        calls++;
+        return provider.future;
+      }
+
+      await mountDebate(tester, saved, store, respond);
+      final ask = find.text('Pedir un contraargumento');
+      await tester.ensureVisible(ask);
+      await tester.tap(ask);
+      await tester.tap(ask);
+      await tester.pumpAndSettle();
+      expect(saved.debatePending, isTrue);
+      expect(calls, 1);
+      await mountDebate(tester, saved, store, respond);
+      expect(find.text('Esperando al proveedor…'), findsOneWidget);
+      expect(calls, 1);
+      provider.complete('Respuesta ya recibida');
+      await tester.pumpAndSettle();
+      expect(find.text('Respuesta ya recibida'), findsOneWidget);
+      expect(saved.debatePending, isTrue);
+      failWrite = false;
+      await pressDebate(tester, 'Reintentar solo el guardado');
+      expect(saved.debatePending, isFalse);
+      expect(saved.debateTurns.single.text, 'Respuesta ya recibida');
+      expect(calls, 1);
+    },
+  );
+
+  testWidgets(
+    'El error de red y la reapertura no reenvían un intercambio sin pedirlo',
+    (tester) async {
+      appLanguage.value = 'en';
+      var calls = 0;
+      var saved = RoundProgress.fromJson({
+        ..._closed.toJson(),
+        'argument': 'Another round',
+      });
+      Future<void> store(RoundProgress p) async {
+        saved = p;
+      }
+
+      Future<String> respond(
+        Connection c,
+        CaseRound round,
+        RoundProgress p,
+      ) async {
+        calls++;
+        if (calls == 1) throw StateError('Timeout');
+        return 'A follow-up';
+      }
+
+      await mountDebate(tester, saved, store, respond, connected: false);
+      expect(find.text('Connect my AI provider'), findsOneWidget);
+      expect(find.text('Next challenge'), findsOneWidget);
+      await mountDebate(tester, saved, store, respond);
+      await pressDebate(tester, 'Get a counterargument');
+      expect(saved.debatePending, isTrue);
+      await mountDebate(tester, saved, store, respond);
+      expect(calls, 1);
+      expect(find.textContaining('another charge'), findsOneWidget);
+      await pressDebate(tester, 'Request this turn again');
+      expect(calls, 2);
+      expect(saved.debatePending, isFalse);
+      expect(saved.debateTurns.single.text, 'A follow-up');
+    },
+  );
+  testWidgets(
+    'Si se sale antes del contraargumento la respuesta se guarda en segundo plano',
+    (tester) async {
+      final provider = Completer<String>();
+      var saved = RoundProgress.fromJson({
+        ..._closed.toJson(),
+        'argument': 'Comprobar el segundo plano',
+      });
+      var calls = 0, backgroundWrites = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoundPlayer(
+                    round: fixture(),
+                    hasNext: false,
+                    initial: saved,
+                    onSave: (p) async {
+                      saved = p;
+                    },
+                    readConnection: () async => Connection(
+                      Uri.parse(groqEndpoint),
+                      groqModel,
+                      'mock-key',
+                    ),
+                    requestReply: (_, _, _) {
+                      calls++;
+                      return provider.future;
+                    },
+                    finishInBackground: (pending, received) async {
+                      expect(pending, same(saved));
+                      expect(pending.debatePending, isTrue);
+                      saved = received;
+                      backgroundWrites++;
+                      return true;
+                    },
+                  ),
+                ),
+              ),
+              child: const Text('Abrir la defensa'),
+            ),
+          ),
+        ),
+      );
+      await touch(tester, find.text('Abrir la defensa'));
+      await pressDebate(tester, 'Pedir un contraargumento');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Abrir la defensa'), findsOneWidget);
+      provider.complete('Respuesta recibida en otra pantalla');
+      await tester.pumpAndSettle();
+      expect(backgroundWrites, 1);
+      expect(saved.debatePending, isFalse);
+      expect(
+        saved.debateTurns.single.text,
+        'Respuesta recibida en otra pantalla',
+      );
+      await touch(tester, find.text('Abrir la defensa'));
+      expect(find.text('Respuesta recibida en otra pantalla'), findsOneWidget);
+      expect(calls, 1);
     },
   );
 

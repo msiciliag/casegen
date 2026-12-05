@@ -1,9 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ai.dart' show Connection, ReviewError, openAiSettings;
+import 'debate_ai.dart';
 import 'language.dart';
 import 'rounds.dart';
+
+part 'round_debate_panel.dart';
 
 const _paper = Color(0xFFF5F2EA);
 const _ink = Color(0xFF191915);
@@ -29,13 +35,21 @@ class RoundPlayer extends StatefulWidget {
   final CaseRound round;
   final RoundProgress initial;
   final Future<void> Function(RoundProgress) onSave;
+  final Future<bool> Function(RoundProgress pending, RoundProgress received)?
+  finishInBackground;
   final bool hasNext;
+  final Future<String> Function(Connection, CaseRound, RoundProgress)
+  requestReply;
+  final Future<Connection?> Function() readConnection;
   const RoundPlayer({
     super.key,
     required this.round,
     required this.initial,
     required this.onSave,
+    this.finishInBackground,
     required this.hasNext,
+    this.requestReply = requestDebateReply,
+    this.readConnection = Connection.read,
   });
 
   @override
@@ -48,15 +62,49 @@ class _RoundPlayerState extends State<RoundPlayer> {
   late RoundProgress progress = widget.initial;
   late final argument = TextEditingController(text: progress.argument);
   late final reply = TextEditingController(text: progress.reply);
+  late final debate = TextEditingController(text: progress.debateDraft);
   final scroll = ScrollController();
   Future<void> writes = Future.value();
   int revision = 0;
   bool busy = false, dirty = false, failed = false;
+  Connection? connection;
+  bool loadingConnection = false, answering = false, departed = false;
+  String? debateError;
+  String? unsavedResponseKey;
+
+  // Retain a dispatched request if its reader is closed before the answer is
+  // saved. A second reader can await the same response without calling again.
+  static final _requests = <String, Future<String>>{};
+  String requestKey(RoundProgress p) => jsonEncode([
+    widget.round.id,
+    p.pick,
+    p.replyTo,
+    p.argument,
+    p.reply,
+    for (final t in p.debateTurns) t.toJson(),
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    if (progress.complete) {
+      loadConnection();
+      if (progress.debatePending) {
+        final key = requestKey(progress);
+        final flight = _requests[key];
+        if (flight != null) {
+          answering = true;
+          receiveReply(key, flight);
+        }
+      }
+    }
+  }
 
   @override
   void dispose() {
     argument.dispose();
     reply.dispose();
+    debate.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -67,6 +115,9 @@ class _RoundPlayerState extends State<RoundPlayer> {
     int? replyTo,
     bool? locked,
     bool? complete,
+    List<DebateTurn>? debateTurns,
+    String? debateDraft,
+    bool? debatePending,
   }) => RoundProgress(
     clues: clues ?? progress.clues,
     pick: pick ?? progress.pick,
@@ -75,21 +126,30 @@ class _RoundPlayerState extends State<RoundPlayer> {
     replyTo: replyTo ?? progress.replyTo,
     reply: reply.text,
     complete: complete ?? progress.complete,
+    debateTurns: debateTurns ?? progress.debateTurns,
+    debateDraft: debateDraft ?? debate.text,
+    debatePending: debatePending ?? progress.debatePending,
   );
 
   // A slow draft write cannot overwrite a more recent argument or a closed round.
   Future<void> persist(RoundProgress next) {
     final serial = ++revision;
     final store = widget.onSave;
+    final responseKey = unsavedResponseKey;
     final write = writes.then((_) async {
-      if (serial == revision) await store(next);
+      if (serial != revision) return;
+      await store(next);
+      if (responseKey != null && responseKey == unsavedResponseKey) {
+        _requests.remove(responseKey);
+        unsavedResponseKey = null;
+      }
     });
     writes = write.catchError((Object _) {});
     return write;
   }
 
   Future<void> edit(RoundProgress next) async {
-    if (busy || progress.complete) return;
+    if (busy || answering) return;
     setState(() {
       progress = next;
       dirty = true;
@@ -105,10 +165,15 @@ class _RoundPlayerState extends State<RoundPlayer> {
     }
   }
 
-  Future<void> leave() async {
+  void leaveRoute(bool next) {
+    departed = true;
+    Navigator.pop(context, next);
+  }
+
+  Future<void> leave({bool next = false}) async {
     if (busy) return;
     if (!dirty) {
-      Navigator.pop(context);
+      leaveRoute(next);
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -146,7 +211,8 @@ class _RoundPlayerState extends State<RoundPlayer> {
         );
         if (!mounted) return;
         if (choice == _ExitChoice.discard) {
-          Navigator.pop(context);
+          _requests.remove(unsavedResponseKey);
+          leaveRoute(next);
           return;
         }
         if (choice != _ExitChoice.retry) {
@@ -160,7 +226,7 @@ class _RoundPlayerState extends State<RoundPlayer> {
         if (mounted) setState(() => failed = true);
         continue;
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) leaveRoute(next);
       return;
     }
   }
@@ -168,7 +234,7 @@ class _RoundPlayerState extends State<RoundPlayer> {
   Future<void> advance() async {
     if (busy) return;
     if (progress.complete) {
-      Navigator.pop(context, widget.hasNext);
+      await leave(next: widget.hasNext);
       return;
     }
     final next = snapshot(locked: true, complete: progress.locked);
@@ -194,6 +260,171 @@ class _RoundPlayerState extends State<RoundPlayer> {
     });
     HapticFeedback.lightImpact();
     scroll.jumpTo(0);
+    if (next.complete) loadConnection();
+  }
+
+  Future<void> loadConnection() async {
+    setState(() => loadingConnection = true);
+    Connection? loaded;
+    try {
+      loaded = await widget.readConnection();
+    } catch (_) {
+      // The settings screen can repair an unavailable secure-storage entry.
+    }
+    if (mounted && !departed)
+      setState(() {
+        connection = loaded;
+        loadingConnection = false;
+      });
+  }
+
+  Future<void> configureDebate() async {
+    await openAiSettings(context);
+    if (mounted) await loadConnection();
+  }
+
+  bool get canWriteDebate =>
+      progress.debateTurns.lastOrNull?.role == 'assistant';
+
+  Future<void> saveLocalReply() async {
+    if (busy || answering || !canWriteDebate || debate.text.trim().isEmpty)
+      return;
+    final next = snapshot(
+      debateTurns: [
+        ...progress.debateTurns,
+        DebateTurn('user', debate.text.trim()),
+      ],
+      debateDraft: '',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => busy = true);
+    try {
+      await persist(next);
+      if (!mounted) return;
+      debate.clear();
+      setState(() {
+        progress = next;
+        dirty = false;
+        failed = false;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          failed = true;
+          dirty = true;
+        });
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> askDebate() async {
+    final config = connection;
+    if (config == null ||
+        busy ||
+        answering ||
+        failed ||
+        progress.debateTurns.where((t) => t.role == 'assistant').length >= 3 ||
+        (canWriteDebate && debate.text.trim().isEmpty))
+      return;
+    final sent = snapshot(
+      debateTurns: [
+        ...progress.debateTurns,
+        if (canWriteDebate) DebateTurn('user', debate.text.trim()),
+      ],
+      debateDraft: '',
+      debatePending: true,
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      busy = true;
+      debateError = null;
+    });
+    try {
+      await persist(sent);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          busy = false;
+          dirty = true;
+          failed = true;
+        });
+      return;
+    }
+    if (!mounted) return;
+    debate.clear();
+    setState(() {
+      progress = sent;
+      busy = false;
+      dirty = false;
+      answering = true;
+    });
+    final key = requestKey(sent);
+    final flight = _requests.putIfAbsent(
+      key,
+      () => Future.sync(() => widget.requestReply(config, widget.round, sent)),
+    );
+    await receiveReply(key, flight);
+  }
+
+  Future<void> receiveReply(String key, Future<String> flight) async {
+    final pending = progress;
+    final finish = widget.finishInBackground;
+    late final String answer;
+    try {
+      answer = (await flight).trim();
+      if (answer.isEmpty) throw const FormatException('Empty reply');
+    } catch (e) {
+      if (_requests[key] == flight) _requests.remove(key);
+      if (mounted && !departed)
+        setState(() {
+          answering = false;
+          debateError = e is ReviewError
+              ? e.message
+              : tr('No se recibió una respuesta.', 'No response was received.');
+        });
+      return;
+    }
+    final received = RoundProgress(
+      pick: pending.pick,
+      clues: pending.clues,
+      argument: pending.argument,
+      replyTo: pending.replyTo,
+      reply: pending.reply,
+      locked: pending.locked,
+      complete: pending.complete,
+      debateTurns: [...pending.debateTurns, DebateTurn('assistant', answer)],
+    );
+    if (!mounted || departed) {
+      if (finish != null) {
+        try {
+          if (await finish(pending, received) && _requests[key] == flight)
+            _requests.remove(key);
+        } catch (_) {
+          // Keep the received response available for a local save on reopen.
+        }
+      }
+      return;
+    }
+    unsavedResponseKey = key;
+    setState(() {
+      progress = received;
+      dirty = true;
+      busy = true;
+      answering = false;
+    });
+    try {
+      await persist(received);
+      if (mounted)
+        setState(() {
+          dirty = false;
+          failed = false;
+        });
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> openLink(String url) async {
@@ -222,6 +453,11 @@ class _RoundPlayerState extends State<RoundPlayer> {
       position,
       progress.argument,
       '$replyHeading\n${progress.reply}',
+      if (progress.debateTurns.isNotEmpty) ...[
+        tr('Simulación con IA', 'AI simulation'),
+        for (final t in progress.debateTurns)
+          '${t.role == "assistant" ? tr("Contraargumento de la IA", "AI counterargument") : tr("Mi respuesta", "My response")}\n${t.text}',
+      ],
       round.threadUrl,
     ].join('\n\n');
     String message;
@@ -268,13 +504,17 @@ class _RoundPlayerState extends State<RoundPlayer> {
               ? tr('Siguiente reto', 'Next challenge')
               : tr('Volver', 'Go back')
         : p.locked
-        ? tr('Guardar réplica y cerrar', 'Save reply and finish')
+        ? tr('Guardar mi réplica', 'Save my reply')
         : tr('Contrastar mi defensa', 'Compare my defense');
 
     return PopScope(
-      canPop: !dirty && !busy,
+      canPop: !dirty && !busy && !answering,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !busy) leave();
+        if (didPop) {
+          departed = true;
+        } else if (!busy) {
+          leave();
+        }
       },
       child: Scaffold(
         backgroundColor: _paper,
@@ -492,6 +732,25 @@ class _RoundPlayerState extends State<RoundPlayer> {
                     ),
                   ] else ...[
                     if (p.complete) ...[
+                      _DebatePanel(
+                        progress: p,
+                        author: round.voices[p.replyTo!].author,
+                        openOriginal: () =>
+                            openLink(round.voices[p.replyTo!].url),
+                        connection: connection,
+                        loadingConnection: loadingConnection,
+                        controller: debate,
+                        blocked: busy,
+                        answering: answering,
+                        failed: failed,
+                        message: debateError,
+                        onConfigure: configureDebate,
+                        onAsk: askDebate,
+                        onSaveReply: saveLocalReply,
+                        onRetrySave: () => edit(progress),
+                        onChanged: (_) => edit(snapshot()),
+                      ),
+                      const SizedBox(height: 16),
                       _statement(
                         label: tr('Tu defensa', 'Your defense'),
                         title: positions[p.pick!],

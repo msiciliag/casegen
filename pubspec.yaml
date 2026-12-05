@@ -1,7 +1,7 @@
 name: casegen
-description: Decisiones empresariales reales para practicar en el móvil.
+description: Defiende decisiones y contrasta tus argumentos con debates reales.
 publish_to: none
-version: 0.4.1+7
+version: 0.5.0+8
 environment:
   sdk: ^3.11.0
 dependencies:

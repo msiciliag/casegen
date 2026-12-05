@@ -1,5 +1,5 @@
 {
-  "revision": 2,
+  "revision": 3,
   "rounds": [
     {
       "id": "thunderbird-next-hire",
@@ -55,8 +55,8 @@
         {
           "author": "seltzered_",
           "url": "https://news.ycombinator.com/item?id=50769679",
-          "es": "Sí contrataría el servicio. Prefiere el correo web y pide fiabilidad, filtros y una forma sencilla de poner etiquetas.",
-          "en": "Would sign up for the service. They prefer webmail and want reliable access, incoming mail filters and labels that are easy to apply."
+          "es": "Le interesa apuntarse al servicio. Prefiere el correo web y quiere que sea fiable, que sea fácil aplicar etiquetas y filtrar el correo entrante, y que ofrezca una alternativa a la vista de tres paneles.",
+          "en": "Would sign up for the service and prefers webmail. They want reliability, easy labeling, incoming mail filters and an alternative to the usual three-pane view."
         }
       ]
     },

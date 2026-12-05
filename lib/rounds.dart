@@ -135,11 +135,21 @@ class CaseRound {
   RoundCopy get copy => appLanguage.value == 'en' ? en : es;
 }
 
+class DebateTurn {
+  final String role, text;
+  const DebateTurn(this.role, this.text);
+
+  Map<String, String> toJson() => {'role': role, 'text': text};
+}
+
 class RoundProgress {
   final int clues;
   final int? pick, replyTo;
   final String argument, reply;
   final bool locked, complete;
+  final List<DebateTurn> debateTurns;
+  final String debateDraft;
+  final bool debatePending;
   const RoundProgress({
     this.clues = 0,
     this.pick,
@@ -148,6 +158,9 @@ class RoundProgress {
     this.replyTo,
     this.reply = '',
     this.complete = false,
+    this.debateTurns = const [],
+    this.debateDraft = '',
+    this.debatePending = false,
   });
   RoundProgress.fromJson(Map j)
     : clues = j['clues'],
@@ -156,7 +169,17 @@ class RoundProgress {
       argument = j['argument'],
       replyTo = j['replyTo'],
       reply = j['reply'],
-      complete = j['complete'];
+      complete = j['complete'],
+      debateTurns = [
+        for (final t in j['debateTurns'] as List? ?? const [])
+          if (t is Map &&
+              (t['role'] == 'assistant' || t['role'] == 'user') &&
+              t['text'] is String &&
+              (t['text'] as String).trim().isNotEmpty)
+            DebateTurn(t['role'], t['text']),
+      ],
+      debateDraft = j['debateDraft'] as String? ?? '',
+      debatePending = j['debatePending'] == true;
   Map<String, dynamic> toJson() => {
     'clues': clues,
     'pick': pick,
@@ -165,6 +188,9 @@ class RoundProgress {
     'replyTo': replyTo,
     'reply': reply,
     'complete': complete,
+    'debateTurns': [for (final turn in debateTurns) turn.toJson()],
+    'debateDraft': debateDraft,
+    'debatePending': debatePending,
   };
 }
 
@@ -290,6 +316,24 @@ class RoundStore {
 
   Future<void> delete(String id) async {
     await (await _db).delete('rounds', where: 'id=?', whereArgs: [id]);
+  }
+
+  /// A reply arriving after navigation must not restore a deleted or newer game.
+  Future<bool> finishPending(
+    String id,
+    RoundProgress pending,
+    RoundProgress received,
+  ) async {
+    final changed = await (await _db).update(
+      'rounds',
+      {
+        'progress': jsonEncode(received.toJson()),
+        'updated': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'id = ? AND progress = ?',
+      whereArgs: [id, jsonEncode(pending.toJson())],
+    );
+    return changed == 1;
   }
 
   Future<Set<String>> interests() async {
