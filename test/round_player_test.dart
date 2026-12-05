@@ -296,6 +296,109 @@ void main() {
     },
   );
 
+  testWidgets(
+    'La confirmación de defensa y réplica sigue al alcance con el teclado abierto',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      addTearDown(tester.view.reset);
+      for (final locked in [false, true]) {
+        tester.view.viewInsets = FakeViewPadding.zero;
+        tester.view.padding = const FakeViewPadding(bottom: 24);
+        var saved = RoundProgress(
+          pick: 0,
+          argument: 'Mi defensa',
+          locked: locked,
+          replyTo: 1,
+          reply: 'Mi réplica',
+        );
+        await mount(tester, fixture(), saved, (next) async {
+          saved = next;
+        });
+        final button = find.byType(FilledButton);
+        expect(tester.getBottomLeft(button).dy, lessThanOrEqualTo(640 - 24));
+        final field = find.byType(TextField);
+        await tester.scrollUntilVisible(
+          field,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.showKeyboard(field);
+        tester.view.padding = FakeViewPadding.zero;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pumpAndSettle();
+        expect(tester.getBottomLeft(button).dy, inInclusiveRange(320, 340));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(find.byType(ListView)).height, greaterThan(100));
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(saved.locked, isTrue);
+        expect(saved.complete, locked);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'Al fallar el almacenamiento se puede reintentar, seguir editando o salir expresamente',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var failing = true;
+      RoundProgress? stored;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoundPlayer(
+                    round: fixture(),
+                    hasNext: false,
+                    initial: const RoundProgress(pick: 0),
+                    onSave: (next) async {
+                      if (failing) throw StateError('Storage unavailable');
+                      stored = next;
+                    },
+                  ),
+                ),
+              ),
+              child: const Text('Portada'),
+            ),
+          ),
+        ),
+      );
+      await touch(tester, find.text('Portada'));
+      await write(tester, 'Argumento sin guardar');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Hay cambios sin guardar'), findsOneWidget);
+      await touch(tester, find.text('Reintentar'));
+      expect(find.text('Hay cambios sin guardar'), findsOneWidget);
+      await touch(tester, find.text('Seguir editando'));
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Argumento sin guardar',
+      );
+      await write(tester, 'Argumento corregido');
+      await touch(tester, find.byType(BackButtonIcon));
+      await touch(tester, find.text('Salir sin guardar'));
+      expect(find.text('Portada'), findsOneWidget);
+      expect(stored, isNull);
+
+      await touch(tester, find.text('Portada'));
+      await write(tester, 'Nueva defensa');
+      await touch(tester, find.byType(BackButtonIcon));
+      failing = false;
+      await touch(tester, find.text('Reintentar'));
+      expect(find.text('Portada'), findsOneWidget);
+      expect(stored?.argument, 'Nueva defensa');
+      expect(stored?.locked, isFalse);
+    },
+  );
+
   testWidgets('Un cierre reabierto navega al reto siguiente una sola vez', (
     tester,
   ) async {

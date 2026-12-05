@@ -42,6 +42,8 @@ class RoundPlayer extends StatefulWidget {
   State<RoundPlayer> createState() => _RoundPlayerState();
 }
 
+enum _ExitChoice { edit, retry, discard }
+
 class _RoundPlayerState extends State<RoundPlayer> {
   late RoundProgress progress = widget.initial;
   late final argument = TextEditingController(text: progress.argument);
@@ -103,15 +105,73 @@ class _RoundPlayerState extends State<RoundPlayer> {
     }
   }
 
-  Future<void> advance({bool leaving = false}) async {
+  Future<void> leave() async {
     if (busy) return;
-    if (progress.complete || (leaving && !dirty)) {
-      Navigator.pop(context, !leaving && widget.hasNext);
+    if (!dirty) {
+      Navigator.pop(context);
       return;
     }
-    final next = leaving
-        ? progress
-        : snapshot(locked: true, complete: progress.locked);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => busy = true);
+    while (mounted) {
+      if (failed) {
+        final choice = await showDialog<_ExitChoice>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            scrollable: true,
+            title: Text(
+              tr('Hay cambios sin guardar', 'You have unsaved changes'),
+            ),
+            content: Text(
+              tr(
+                'Si sales ahora, perderás los últimos cambios de esta partida.',
+                'Leaving now will discard your latest changes to this round.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, _ExitChoice.edit),
+                child: Text(tr('Seguir editando', 'Keep editing')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, _ExitChoice.discard),
+                child: Text(tr('Salir sin guardar', 'Leave without saving')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, _ExitChoice.retry),
+                child: Text(tr('Reintentar', 'Retry')),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (choice == _ExitChoice.discard) {
+          Navigator.pop(context);
+          return;
+        }
+        if (choice != _ExitChoice.retry) {
+          setState(() => busy = false);
+          return;
+        }
+      }
+      try {
+        await persist(progress);
+      } catch (_) {
+        if (mounted) setState(() => failed = true);
+        continue;
+      }
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+  }
+
+  Future<void> advance() async {
+    if (busy) return;
+    if (progress.complete) {
+      Navigator.pop(context, widget.hasNext);
+      return;
+    }
+    final next = snapshot(locked: true, complete: progress.locked);
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => busy = true);
     try {
@@ -126,10 +186,6 @@ class _RoundPlayerState extends State<RoundPlayer> {
       return;
     }
     if (!mounted) return;
-    if (leaving) {
-      Navigator.pop(context);
-      return;
-    }
     setState(() {
       progress = next;
       dirty = false;
@@ -218,7 +274,7 @@ class _RoundPlayerState extends State<RoundPlayer> {
     return PopScope(
       canPop: !dirty && !busy,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !busy) advance(leaving: true);
+        if (!didPop && !busy) leave();
       },
       child: Scaffold(
         backgroundColor: _paper,
@@ -230,7 +286,7 @@ class _RoundPlayerState extends State<RoundPlayer> {
           leading: IconButton(
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             icon: const BackButtonIcon(),
-            onPressed: busy ? null : () => advance(leaving: true),
+            onPressed: busy ? null : leave,
           ),
           title: Text(
             round.company,
@@ -261,7 +317,10 @@ class _RoundPlayerState extends State<RoundPlayer> {
             ),
           ],
         ),
-        bottomNavigationBar: DecoratedBox(
+        bottomNavigationBar: Container(
+          margin: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
           decoration: const BoxDecoration(
             color: _paper,
             border: Border(top: BorderSide(color: _rule)),

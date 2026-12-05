@@ -312,15 +312,12 @@ class RadarCache {
 
 bool radarMatches(RadarStory story, Set<String> interests) {
   final tags = story.tags;
-  final haystack = '${story.title} ${story.domain} ${story.text}'.toLowerCase();
-  for (final term in interests) {
-    if (!term.startsWith('@') && tags.contains(term)) return true;
-    if (term.startsWith('@')) {
-      final word = term.substring(1).trim().toLowerCase();
-      if (word.isNotEmpty && haystack.contains(word)) return true;
-    }
-  }
-  return false;
+  final text = '${story.title} ${story.domain} ${story.text}';
+  return interests.any(
+    (term) => term.startsWith('@')
+        ? matchesKeyword(text, term.substring(1))
+        : tags.contains(term),
+  );
 }
 
 Iterable<RadarStory> radarSelection(

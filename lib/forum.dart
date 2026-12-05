@@ -35,29 +35,32 @@ List<CaseRound> selectRounds(
   required bool offTopic,
 }) {
   final affinity = <String, int>{};
+  final completedThreads = <String>{};
   for (final s in saved.values.where((s) => s.progress.locked)) {
+    if (s.progress.complete) completedThreads.add(s.round.threadUrl);
     for (final tag in s.round.tags) {
       affinity.update(tag, (n) => n + 1, ifAbsent: () => 1);
     }
   }
   int overlap(CaseRound r) {
     final text =
-        '${r.company} ${r.es.title} ${r.en.title} ${r.es.setup} ${r.en.setup}'
-            .toLowerCase();
+        '${r.company} ${r.es.title} ${r.en.title} ${r.es.setup} ${r.en.setup}';
     return interests
         .where(
           (i) => i.startsWith('@')
-              ? text.contains(i.substring(1))
+              ? matchesKeyword(text, i.substring(1))
               : r.tags.contains(i),
         )
         .length;
   }
 
   int rank(CaseRound r) =>
-      (saved[r.id]?.progress.complete == true ? -10000 : 0) +
       overlap(r) * 100 +
       r.tags.fold(0, (int acc, t) => acc + (affinity[t] ?? 0).clamp(0, 6));
   final list = rounds.where((r) {
+    if (saved[r.id]?.progress.complete == true ||
+        completedThreads.contains(r.threadUrl))
+      return false;
     if (interests.isEmpty)
       return !offTopic ||
           r.tags.any(
@@ -156,25 +159,25 @@ class _ForumState extends State<Forum> {
     }
   }
 
-  Future<void> openRound(
-    CaseRound first, [
-    List<CaseRound> deck = const [],
-  ]) async {
+  Future<void> openRound(CaseRound first, {bool offTopic = false}) async {
+    CaseRound? nextAfter(CaseRound current) => selectRounds(
+      edition!.rounds,
+      interests,
+      saved,
+      offTopic: offTopic,
+    ).where((r) => r.threadUrl != current.threadUrl).firstOrNull;
+
     var round = saved[first.id]?.round ?? first;
     while (mounted) {
       final current = round;
-      final next = deck
-          .where(
-            (r) => r.id != current.id && saved[r.id]?.progress.complete != true,
-          )
-          .firstOrNull;
+      final hasNext = nextAfter(current) != null;
       final advance = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
           builder: (_) => RoundPlayer(
             round: current,
             initial: saved[current.id]?.progress ?? const RoundProgress(),
-            hasNext: next != null,
+            hasNext: hasNext,
             onSave: (p) async {
               await store.save(current, p);
               if (mounted)
@@ -188,7 +191,9 @@ class _ForumState extends State<Forum> {
           ),
         ),
       );
-      if (advance != true || next == null) return;
+      if (advance != true || !mounted) return;
+      final next = nextAfter(current);
+      if (next == null) return;
       round = saved[next.id]?.round ?? next;
     }
   }
@@ -308,6 +313,14 @@ class _ForumState extends State<Forum> {
     final deck = selectRounds(loaded.rounds, interests, saved, offTopic: off);
     final hero = deck.firstOrNull;
     final rest = deck.skip(1).toList();
+    final caughtUp =
+        deck.isEmpty &&
+        selectRounds(
+          loaded.rounds,
+          interests,
+          const {},
+          offTopic: off,
+        ).isNotEmpty;
     return RefreshIndicator(
       onRefresh: () => refresh(manual: true),
       child: ListView(
@@ -363,7 +376,7 @@ class _ForumState extends State<Forum> {
                 borderRadius: BorderRadius.circular(13),
               ),
               child: InkWell(
-                onTap: () => openRound(hero, deck),
+                onTap: () => openRound(hero, offTopic: off),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -446,10 +459,15 @@ class _ForumState extends State<Forum> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 15),
               child: Text(
-                tr(
-                  'La edición aún no tiene un debate con este filtro.',
-                  'The edition has no debate matching this filter yet.',
-                ),
+                caughtUp
+                    ? tr(
+                        'Has terminado los debates de esta selección. Tus defensas están en el Cuaderno.',
+                        'You’ve finished this selection. Your defenses are in the Notebook.',
+                      )
+                    : tr(
+                        'La edición aún no tiene un debate con este filtro.',
+                        'The edition has no debate matching this filter yet.',
+                      ),
               ),
             ),
           if (rest.isNotEmpty) ...[
@@ -461,7 +479,7 @@ class _ForumState extends State<Forum> {
             for (final r in rest.take(
               expandedTabs.contains(off) ? rest.length : 2,
             ))
-              _row(r, () => openRound(r, deck)),
+              _row(r, () => openRound(r, offTopic: off)),
             if (rest.length > 2)
               Align(
                 alignment: Alignment.centerLeft,
@@ -490,7 +508,8 @@ class _ForumState extends State<Forum> {
             key: ValueKey('${off}_${(interests.toList()..sort()).join(',')}'),
             interests: interests,
             offTopic: off,
-            onPlay: (r) => openRound(r),
+            saved: saved,
+            onPlay: (r) => openRound(r, offTopic: off),
           ),
         ],
       ),
@@ -501,8 +520,6 @@ class _ForumState extends State<Forum> {
     final p = saved[r.id]?.progress;
     return p == null
         ? tr('Tomar postura', 'Take a stand')
-        : p.complete
-        ? tr('Releer mi defensa', 'Revisit my defense')
         : tr('Continuar mi defensa', 'Continue my defense');
   }
 
@@ -514,12 +531,7 @@ class _ForumState extends State<Forum> {
       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
     ),
     subtitle: Text('${r.company}  ·  ${r.copy.topic}'),
-    trailing: Icon(
-      saved[r.id]?.progress.complete == true
-          ? Icons.check_circle_outline
-          : Icons.north_east,
-      size: 17,
-    ),
+    trailing: const Icon(Icons.north_east, size: 17),
   );
   Future<void> deleteDefense(SavedRound entry) async {
     final confirmed = await showDialog<bool>(

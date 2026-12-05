@@ -254,8 +254,14 @@ void main() {
       await t.tap(find.text('An interface for Flutter'));
       await t.pumpAndSettle();
       final action = find.text('Defend my decision');
-      await t.drag(find.byType(ListView).last, const Offset(0, -460));
-      await t.pumpAndSettle();
+      final arguments = find.byType(SelectableText);
+      expect(arguments, findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
+        expect(
+          t.getBottomLeft(action).dy,
+          lessThan(t.getTopLeft(arguments.at(i)).dy),
+        );
+      }
       await t.tap(action);
       await t.pumpAndSettle();
       expect(played?.voices.map((v) => v.author), ['blue', 'green']);
@@ -350,6 +356,127 @@ void main() {
       expect(find.text('Reintentar'), findsOneWidget);
       expect(cache.value!.stories.single.id, 10);
       expect(searches, 3);
+    },
+  );
+  testWidgets(
+    'a saved live draft resumes offline without loading the discussion',
+    (t) async {
+      appLanguage.value = 'es';
+      final article = RadarStory.parse(
+        story(12, title: 'The Flutter compiler'),
+      )!;
+      final draft = radarRound(article, const [
+        RadarComment(30, 'p0', 'A first observation.'),
+        RadarComment(31, 'p1', 'A second observation.'),
+      ]);
+      final saved = SavedRound(
+        draft,
+        const RoundProgress(argument: 'My draft.'),
+      );
+      final paths = <String>[];
+      final offline = RadarApi(
+        createClient: () => MockClient((req) async {
+          paths.add(req.url.path);
+          return http.Response('', 503);
+        }),
+      );
+      CaseRound? resumed;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                RadarScreen(
+                  interests: const {'@flutter'},
+                  offTopic: false,
+                  saved: {draft.id: saved},
+                  api: offline,
+                  cache: MemoryCache(),
+                  onPlay: (r) async {
+                    resumed = r;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('The Flutter compiler'), findsOneWidget);
+      await t.tap(find.text('Retomar mi defensa'));
+      await t.pumpAndSettle();
+      expect(resumed, same(draft));
+      expect(paths, ['/v0/beststories.json']);
+    },
+  );
+
+  testWidgets(
+    'live and editorial defenses share a thread, while reading alone leaves the story available',
+    (t) async {
+      appLanguage.value = 'es';
+      final article = RadarStory.parse(
+        story(35, title: 'The archived debate'),
+      )!;
+      final seed = radarRound(article, const [
+        RadarComment(40, 'r0', 'A point to start with.'),
+        RadarComment(41, 'r1', 'A point for the reply.'),
+      ]);
+      final curated = CaseRound.fromJson({
+        ...seed.data,
+        'id': 'editorial-debate',
+        'threadUrl': 'https://news.ycombinator.com/item?ref=archive&id=35',
+      });
+      final saved = SavedRound(
+        curated,
+        const RoundProgress(locked: true, complete: true),
+      );
+      final api = fixture({
+        '/v0/beststories.json': [35, 36],
+        '/v0/item/35.json': article.raw,
+        '/v0/item/36.json': story(36, title: 'The unread discussion'),
+      });
+      final cache = MemoryCache();
+      CaseRound? resumed;
+      Widget page(SavedRound progress) => MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              RadarScreen(
+                interests: const {},
+                offTopic: false,
+                saved: {curated.id: progress},
+                api: api,
+                cache: cache,
+                onPlay: (r) async {
+                  resumed = r;
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      await t.pumpWidget(page(saved));
+      await t.pumpAndSettle();
+      expect(find.text('The archived debate'), findsNothing);
+      await t.tap(find.text('The unread discussion'));
+      await t.pumpAndSettle();
+      expect(find.text('Leer el artículo'), findsOneWidget);
+      Navigator.of(t.element(find.text('Leer el artículo'))).pop();
+      await t.pumpAndSettle();
+      expect(find.text('The unread discussion'), findsOneWidget);
+      await t.pumpWidget(
+        page(
+          SavedRound(
+            curated,
+            const RoundProgress(locked: true, argument: 'My opinion'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('The archived debate'), findsOneWidget);
+      await t.tap(find.text('Retomar mi defensa'));
+      await t.pumpAndSettle();
+      expect(resumed, same(curated));
     },
   );
 }

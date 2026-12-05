@@ -11,7 +11,7 @@ Cada ronda sitúa al jugador ante una decisión y le pide que defienda su postur
 
 ## Fuentes adicionales de la primera edición
 
-En el caso del Tribune, el informe anual explica la retención de aportaciones hasta octubre. El anuncio de mayo documenta el ensayo previo en Moab, las donaciones igualadas y la fecha de apertura. [Informe anual](https://www.sltrib.com/annual-report-2026/) · [Anuncio del cambio de acceso](https://www.sltrib.com/news/2026/05/15/why-salt-lake-tribune-dropped-its/)
+En el caso del Tribune, el informe anual explica la retención de aportaciones hasta octubre. El anuncio de mayo documenta el ensayo previo en Moab, las donaciones igualadas y la fecha de apertura. Las preguntas frecuentes explican que las suscripciones vigentes se convirtieron automáticamente en donaciones con el mismo importe y calendario. [Informe anual](https://www.sltrib.com/annual-report-2026/) · [Anuncio del cambio de acceso](https://www.sltrib.com/news/2026/05/15/why-salt-lake-tribune-dropped-its/) · [Preguntas frecuentes para suscriptores](https://www.sltrib.com/digital-subscriptions-faq/)
 
 En el caso de DoorDash, el porcentaje corresponde al coste de las consultas al proveedor de búsqueda en la evaluación del equipo. Los costes de inferencia del modelo quedan fuera de esa métrica. [Descripción de la evaluación](https://careersatdoordash.com/blog/how-doordash-reduced-llm-search-costs-by-98-without-losing-accuracy/)
 

@@ -10,6 +10,9 @@ import 'rounds.dart';
 class RadarScreen extends StatefulWidget {
   final Set<String> interests;
   final bool offTopic;
+
+  /// Saved defenses keyed by round ID. Editorial and live rounds can share a thread.
+  final Map<String, SavedRound> saved;
   final Future<void> Function(CaseRound round) onPlay;
   final RadarApi api;
   final RadarCache cache;
@@ -18,6 +21,7 @@ class RadarScreen extends StatefulWidget {
     required this.interests,
     required this.offTopic,
     required this.onPlay,
+    this.saved = const {},
     this.api = const RadarApi(),
     this.cache = const RadarCache(),
   });
@@ -141,13 +145,53 @@ class _RadarScreenState extends State<RadarScreen> {
     final searchingView = term != null;
     final current = searchingView ? matches : edition;
     final all = current?.stories ?? const <RadarStory>[];
-    final visible = searchingView
+    final selected = searchingView
         ? all
         : radarSelection(
             all,
             widget.interests,
             offTopic: widget.offTopic,
           ).toList();
+    final savedByThread = <int, SavedRound>{};
+    for (final saved in widget.saved.values) {
+      final id = int.tryParse(
+        Uri.parse(saved.round.threadUrl).queryParameters['id'] ?? '',
+      );
+      if (id == null) continue;
+      final earlier = savedByThread[id];
+      if (earlier == null ||
+          (earlier.progress.complete && !saved.progress.complete)) {
+        savedByThread[id] = saved;
+      }
+    }
+    final selectedIds = selected.map((story) => story.id).toSet();
+    final liveIds = all.map((story) => story.id).toSet();
+    final drafts = savedByThread.entries
+        .where((entry) {
+          if (entry.value.progress.complete) return false;
+          if (selectedIds.contains(entry.key)) return true;
+          // A draft's snapshot survives the story falling out of the HN feed.
+          final round = entry.value.round;
+          if (searchingView ||
+              liveIds.contains(entry.key) ||
+              round.id != 'hn-${entry.key}')
+            return false;
+          if (widget.interests.isEmpty) return !widget.offTopic;
+          final original = round.es.setup == round.en.setup
+              ? round.es.setup
+              : '';
+          final text = '${round.en.title} ${round.company} $original';
+          final match = widget.interests.any(
+            (key) => key.startsWith('@')
+                ? matchesKeyword(text, key.substring(1))
+                : round.tags.contains(key),
+          );
+          return match != widget.offTopic;
+        })
+        .map((entry) => entry.value);
+    final visible = selected
+        .where((story) => !savedByThread.containsKey(story.id))
+        .toList();
     final showBusy = searchingView ? searching : loading;
     final showError = searchingView ? searchFailed : failed;
     final when = current?.fetched.toLocal();
@@ -267,7 +311,26 @@ class _RadarScreenState extends State<RadarScreen> {
             ),
             style: meta.copyWith(color: muted),
           ),
-        if (current != null && visible.isEmpty)
+        for (final saved in drafts)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.edit_note_rounded),
+            title: Text(saved.round.copy.title),
+            subtitle: Text(tr('Retomar mi defensa', 'Resume my defense')),
+            trailing: const Icon(Icons.arrow_forward_rounded, size: 19),
+            onTap: () => widget.onPlay(saved.round),
+          ),
+        if (selected.isNotEmpty && visible.isEmpty && drafts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              tr(
+                'Tus defensas de estas historias están en el Cuaderno.',
+                'Your defenses of these stories are in the Notebook.',
+              ),
+            ),
+          ),
+        if (current != null && selected.isEmpty && drafts.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
@@ -422,6 +485,17 @@ class _StorySheetState extends State<_StorySheet> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (comments.length == 2)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: FilledButton(
+                      onPressed: () =>
+                          Navigator.pop(context, radarRound(story, comments)),
+                      child: Text(
+                        tr('Defender mi decisión', 'Defend my decision'),
+                      ),
+                    ),
+                  ),
                 if (comments.isNotEmpty)
                   Text(
                     tr(
@@ -442,17 +516,6 @@ class _StorySheetState extends State<_StorySheet> {
                   ),
                   SelectableText(comment.text, style: body),
                 ],
-                if (comments.length == 2)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20),
-                    child: FilledButton(
-                      onPressed: () =>
-                          Navigator.pop(context, radarRound(story, comments)),
-                      child: Text(
-                        tr('Defender mi decisión', 'Defend my decision'),
-                      ),
-                    ),
-                  ),
                 if (comments.length < 2)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),

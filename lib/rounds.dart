@@ -18,6 +18,19 @@ const topicNames = {
 String topicName(String key) =>
     topicNames[key]![appLanguage.value == 'en' ? 1 : 0];
 
+/// Matches a literal topic name (without the stored @ prefix) in running text.
+bool matchesKeyword(String text, String keyword) {
+  final trimmed = keyword.trim();
+  if (trimmed.isEmpty) return false;
+  final phrase = trimmed.split(RegExp(r'\s+')).map(RegExp.escape).join(r'\s+');
+  const separator = r'[^\p{L}\p{M}\p{N}_]';
+  return RegExp(
+    '(?:^|$separator)$phrase(?=\$|$separator)',
+    caseSensitive: false,
+    unicode: true,
+  ).hasMatch(text);
+}
+
 final _topicWords = <String, RegExp>{
   'tech': RegExp(
     r'\b(software|chips?|gpu|linux|computer|programming|developer|kernel|browser|cloud|database|ai|llm|models?|code|rust|python|apple|compiler|api|github|internet|security|algorithm|server|hardware|web|protocol)\b',

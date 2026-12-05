@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "rounds": [
     {
       "id": "thunderbird-next-hire",
@@ -139,7 +139,7 @@
           "Casi todas las tiendas ya exhiben televisores RGB para que el cliente compare la imagen en persona."
         ],
         "options": [
-          "Llevar una selección corta a casi todas las tiendas",
+          "Llevar una selección corta a la mayoría de las tiendas",
           "Probar más títulos en unas pocas tiendas especializadas"
         ],
         "reveal": "En la presentación de resultados del 24 de noviembre, el director anunció estrenos 4K UHD en la mayoría de las tiendas. Los nuevos espacios dedicados a la música sí quedaron limitados a catorce.",
@@ -201,7 +201,7 @@
           "Reutilizar resultados también para consultas parecidas",
           "Reutilizarlos solo cuando coincida la consulta exacta"
         ],
-        "reveal": "DoorDash separó la búsqueda del modelo y probó una caché que admite consultas de significado parecido. En su evaluación de intención redujo más del 98 % el coste de búsqueda y mantuvo la precisión.",
+        "reveal": "DoorDash permitió reutilizar consultas parecidas. Frente a la búsqueda integrada, el sistema completo mantuvo la precisión y pagó más de un 98 % menos al proveedor de búsqueda. El estudio no aisló el ahorro de las coincidencias por significado.",
         "debate": "¿Qué diferencia entre dos consultas sería motivo suficiente para volver a pagar?",
         "hook": "Cada consulta cuesta. «Pizzería» y «pizzería abierta ahora» se parecen hasta que intentas cenar."
       },
@@ -218,7 +218,7 @@
           "Reuse results for similar searches too",
           "Reuse results only for an exact match"
         ],
-        "reveal": "DoorDash moved search outside the model and tested a cache that could match queries by meaning. In its intent evaluation, search cost fell by over 98% while accuracy held up.",
+        "reveal": "DoorDash let similar queries share results. Compared with built-in search, the full system preserved accuracy and cut search-provider fees by over 98%. The study did not isolate the savings from matching by meaning.",
         "debate": "Which difference between two queries would be enough to make you pay for a fresh lookup?",
         "hook": "Every lookup costs money. “Pizza” and “pizza open now” look alike until someone tries to order dinner."
       },
@@ -321,7 +321,7 @@
           "Abrir las noticias nuevas y pedir aportaciones voluntarias",
           "Reservar el estreno a socios y abrirlo unos días después"
         ],
-        "reveal": "El Tribune abrió las noticias nuevas el 14 de mayo. En su informe anual contó que en octubre seguía aportando dinero el 90 % de quienes estaban suscritos en mayo.",
+        "reveal": "El Tribune abrió las noticias nuevas el 14 de mayo. Las suscripciones pasaron automáticamente a donaciones con el mismo importe y calendario de cobro. En octubre seguía aportando el 90 % de quienes estaban suscritos en mayo.",
         "debate": "¿Qué medirías para saber si el apoyo aguanta cuando llegue gente que nunca tuvo una suscripción?",
         "hook": "Una investigación cuesta dinero. Si el primer enlace pide suscribirse, pocos vecinos llegarán a leerla."
       },
@@ -338,7 +338,7 @@
           "Open new stories to everyone and ask for donations",
           "Give members first access and open stories days later"
         ],
-        "reveal": "The Tribune opened new stories to everyone on May 14. Its annual report said 90% of May subscribers were still contributing in October.",
+        "reveal": "The Tribune opened new stories to everyone on May 14. Subscriptions automatically became donations at the same rate and on the same payment schedule. By October, 90% of May subscribers were still contributing.",
         "debate": "How would you tell whether support holds up when readers who never had a subscription start arriving?",
         "hook": "An investigation costs money. Put a paywall on the first link and fewer neighbors will read it."
       },
@@ -440,7 +440,7 @@
           "Encargar una aguja que deje visible nuestra época"
         ],
         "reveal": "El 9 de julio de 2020 la comisión de patrimonio avaló recuperar el diseño de Viollet-le-Duc, con estructura de roble y cubierta de plomo. La aguja volvió a alzarse a 96 metros.",
-        "debate": "Si solo pudieras conservar una cosa, ¿elegirías la silueta que ve la ciudad o la técnica que queda oculta dentro?",
+        "debate": "El hilo se abrió en diciembre de 2024, cuando reabrió la catedral, cuatro años después del dictamen. Si solo pudieras conservar una cosa, ¿elegirías la silueta que ve la ciudad o la técnica que queda oculta dentro?",
         "hook": "París recuerda una silueta del siglo XIX. El incendio abre un hueco para la arquitectura del XXI."
       },
       "en": {
@@ -457,7 +457,7 @@
           "Commission a spire that visibly belongs to our time"
         ],
         "reveal": "On July 9, 2020 the heritage commission endorsed restoring Viollet-le-Duc’s design with oak framing and lead roofing. The rebuilt spire once again reaches 96 meters.",
-        "debate": "If you could save only one, would you keep the silhouette the city sees or the craft hidden inside it?",
+        "debate": "The thread opened when the cathedral reopened in December 2024, four years after the decision. If you could save only one, would you keep the silhouette the city sees or the craft hidden inside it?",
         "hook": "Paris remembers a 19th-century skyline. The fire leaves room for a 21st-century design."
       },
       "voices": [

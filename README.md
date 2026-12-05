@@ -18,7 +18,7 @@ CaseGen is a private debate game in Spanish and English. Edited cases link to th
 1. **Find your subject.** Open *For you* and choose topics or follow a keyword. Your choices filter the edition and live stories. You can run an explicit Hacker News search for a keyword you follow. Cases related to earlier defenses move up. *Offtopic* takes you outside your selected interests.
 2. **Take a stand.** Read the case and its source. Pick a position or write your own, then give your reason. Context clues are available if you need them.
 3. **Answer someone.** Open the documented outcome and two perspectives. Each username links to its original comment. Pick a participant and write a reply. You can change your mind.
-4. **Keep the argument.** Your notebook saves unfinished and completed debates. Reopen or copy a finished defense. Earlier business cases, fieldwork and proposals are accessible from the case archive.
+4. **Keep the argument.** Your notebook saves unfinished and completed debates. Reopen or copy a finished defense. Finishing a thread clears it from your recommendations. You can resume a saved Hacker News debate offline with the same two comments you originally read. Earlier business cases, fieldwork and proposals are accessible from the case archive.
 
 ### Requirements
 
