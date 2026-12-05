@@ -489,14 +489,14 @@ void main() {
       );
       await pressDebate(tester, 'Responder y pedir otro turno');
       await write(tester, 'Contestación 2');
-      await pressDebate(tester, 'Guardar mi respuesta en el cuaderno');
+      await touch(tester, find.text('Solo guardar'));
       expect(calls, 2);
       expect(saved.debateTurns.last.role, 'user');
       await pressDebate(tester, 'Pedir otro contraargumento');
       expect(calls, 3);
       await mountDebate(tester, saved, store, respond, connected: false);
       await write(tester, 'Mi respuesta final');
-      await pressDebate(tester, 'Guardar mi respuesta en el cuaderno');
+      await touch(tester, find.text('Guardar mi respuesta'));
       expect(saved.debateDraft, isEmpty);
       expect(saved.debateTurns.map((t) => t.role), [
         'assistant',
@@ -526,6 +526,95 @@ void main() {
         'Mi respuesta final',
       ]) {
         expect(copied, contains(text));
+      }
+    },
+  );
+
+  testWidgets(
+    'Con el teclado abierto la respuesta al debate se envía o se guarda desde el pie',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 600);
+      addTearDown(tester.view.reset);
+      for (final (aiTurns, connected, send) in [
+        (1, true, true),
+        (2, true, false),
+        (3, true, false),
+        (1, false, false),
+      ]) {
+        tester.view.viewInsets = FakeViewPadding.zero;
+        final turns = <DebateTurn>[
+          for (int i = 1; i <= aiTurns; i++) ...[
+            DebateTurn('assistant', 'Objeción $i'),
+            if (i < aiTurns) DebateTurn('user', 'Mi respuesta $i'),
+          ],
+        ];
+        var saved = RoundProgress.fromJson({
+          ..._closed.toJson(),
+          'debateTurns': turns.map((t) => t.toJson()).toList(),
+        });
+        int calls = 0;
+        final answer = Completer<String>();
+        await mountDebate(
+          tester,
+          saved,
+          (p) async {
+            saved = p;
+          },
+          (_, _, p) {
+            expect(p.debateTurns.last.text, 'Probaría con un solo proveedor.');
+            calls++;
+            return answer.future;
+          },
+          connected: connected,
+        );
+        expect(find.text('Siguiente reto'), findsOneWidget);
+        final field = find.byType(TextField);
+        await tester.scrollUntilVisible(
+          field,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.showKeyboard(field);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.enterText(field, 'Probaría con un solo proveedor.');
+        await tester.pumpAndSettle();
+        expect(find.text('Siguiente reto'), findsNothing);
+        final offered = aiTurns < 3 && connected;
+        final primary = find.text(
+          offered ? 'Responder y pedir otro turno' : 'Guardar mi respuesta',
+        );
+        final secondary = find.text('Solo guardar');
+        final footer = tester
+            .widget<Scaffold>(find.byType(Scaffold))
+            .bottomNavigationBar!;
+        for (final action in [primary, if (offered) secondary]) {
+          expect(action, findsOneWidget);
+          expect(
+            find.descendant(of: find.byWidget(footer), matching: action),
+            findsOneWidget,
+          );
+          expect(action.hitTestable(), findsOneWidget);
+          expect(tester.getBottomLeft(action).dy, lessThan(320));
+        }
+        if (!offered) expect(secondary, findsNothing);
+        await tester.tap(offered && !send ? secondary : primary);
+        await tester.pumpAndSettle();
+        if (send) {
+          expect(calls, 1);
+          answer.complete('La siguiente objeción');
+          await tester.pumpAndSettle();
+          expect(saved.debateTurns.last.text, 'La siguiente objeción');
+        } else {
+          expect(calls, 0);
+          expect(
+            saved.debateTurns.last.text,
+            'Probaría con un solo proveedor.',
+          );
+        }
+        expect(find.text('Siguiente reto'), findsOneWidget);
+        expect(saved.debateDraft, isEmpty);
+        expect(tester.takeException(), isNull);
       }
     },
   );

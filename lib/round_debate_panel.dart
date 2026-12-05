@@ -7,7 +7,7 @@ class _DebatePanel extends StatelessWidget {
   final TextEditingController controller;
   final bool loadingConnection, blocked, answering, failed;
   final String? message;
-  final VoidCallback openOriginal, onConfigure, onAsk, onSaveReply, onRetrySave;
+  final VoidCallback openOriginal, onConfigure, onAsk;
   final ValueChanged<String> onChanged;
 
   const _DebatePanel({
@@ -23,8 +23,6 @@ class _DebatePanel extends StatelessWidget {
     required this.openOriginal,
     required this.onConfigure,
     required this.onAsk,
-    required this.onSaveReply,
-    required this.onRetrySave,
     required this.onChanged,
   });
 
@@ -33,17 +31,10 @@ class _DebatePanel extends StatelessWidget {
     final turns = progress.debateTurns;
     final count = turns.where((t) => t.role == 'assistant').length;
     final writing = turns.lastOrNull?.role == 'assistant';
-    final canAsk =
-        !blocked &&
-        !answering &&
-        !failed &&
-        (!writing || controller.text.trim().isNotEmpty);
     final waitingForAnswer = progress.debatePending && !answering;
     final provider = connection;
     final askLabel = waitingForAnswer
         ? tr('Volver a solicitar este turno', 'Request this turn again')
-        : writing
-        ? tr('Responder y pedir otro turno', 'Reply and request another turn')
         : count == 0
         ? tr('Pedir un contraargumento', 'Get a counterargument')
         : tr('Pedir otro contraargumento', 'Get another counterargument');
@@ -106,13 +97,7 @@ class _DebatePanel extends StatelessWidget {
               ),
             ),
           if (count > 0)
-            Text(
-              tr(
-                'Turno $count de 3',
-                'Turn $count of 3',
-              ),
-              style: _label,
-            ),
+            Text(tr('Turno $count de 3', 'Turn $count of 3'), style: _label),
           if (writing) ...[
             const SizedBox(height: 10),
             TextField(
@@ -152,13 +137,6 @@ class _DebatePanel extends StatelessWidget {
                 child: Text(message!, style: _reading),
               ),
             ),
-          if (failed)
-            TextButton(
-              onPressed: blocked ? null : onRetrySave,
-              child: Text(
-                tr('Reintentar solo el guardado', 'Retry saving locally'),
-              ),
-            ),
           if (!answering && !failed && count < 3) ...[
             const SizedBox(height: 6),
             if (loadingConnection)
@@ -193,36 +171,26 @@ class _DebatePanel extends StatelessWidget {
                 ),
                 style: _label,
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: _ink,
-                  foregroundColor: _paper,
-                  disabledBackgroundColor: const Color(0xFFE0DDD3),
-                  disabledForegroundColor: _muted,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              if (!writing) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _ink,
+                    foregroundColor: _paper,
+                    disabledBackgroundColor: const Color(0xFFE0DDD3),
+                    disabledForegroundColor: _muted,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
+                  onPressed: blocked ? null : onAsk,
+                  icon: const Icon(Icons.forum_outlined, size: 17),
+                  label: Text(askLabel),
                 ),
-                onPressed: canAsk ? onAsk : null,
-                icon: const Icon(Icons.forum_outlined, size: 17),
-                label: Text(askLabel),
-              ),
+              ],
             ],
           ],
-          if (writing && !answering && !failed)
-            TextButton(
-              onPressed: blocked || controller.text.trim().isEmpty
-                  ? null
-                  : onSaveReply,
-              child: Text(
-                tr(
-                  'Guardar mi respuesta en el cuaderno',
-                  'Save my response to the notebook',
-                ),
-              ),
-            ),
         ],
       ),
     );

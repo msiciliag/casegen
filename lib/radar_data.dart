@@ -12,6 +12,9 @@ import 'rounds.dart';
 Uri _thread(int id) =>
     Uri.https('news.ycombinator.com', '/item', {'id': '$id'});
 
+String _headline(String text) =>
+    html.parseFragment(text, container: 'textarea').text!.trim();
+
 String _plainText(String markup) {
   final fragment = html.parseFragment(markup);
   for (final tag in fragment.querySelectorAll('script,style,noscript')) {
@@ -71,6 +74,7 @@ class RadarStory {
   String get domain =>
       article?.host.replaceFirst(RegExp(r'^www\.'), '') ?? 'Hacker News';
   Set<String> get tags => topicTags('$title $domain $text').toSet();
+  bool matchesTerm(String term) => matchesKeyword('$title $domain $text', term);
 
   static RadarStory? parse(dynamic item) {
     if (!_visible(item, 'story') ||
@@ -80,10 +84,7 @@ class RadarStory {
         item['time'] > 253402300799)
       return null;
     final String headline = item['title'];
-    final title = html
-        .parseFragment(headline, container: 'textarea')
-        .text!
-        .trim();
+    final title = _headline(headline);
     if (title.isEmpty) return null;
     final source = item['text'] is String ? item['text'] as String : '';
     final url = _article(item['url']);
@@ -211,6 +212,7 @@ class RadarApi {
     List<int> ids,
     int max, {
     bool allowPartial = false,
+    bool Function(RadarStory)? accept,
   }) async {
     final stories = <RadarStory>[];
     var failures = 0;
@@ -231,7 +233,8 @@ class RadarApi {
           }
         }),
       );
-      stories.addAll(group.whereType<RadarStory>());
+      final valid = group.whereType<RadarStory>();
+      stories.addAll(accept == null ? valid : valid.where(accept));
     }
     if (failures != 0 && stories.isEmpty)
       throw const FormatException('HN search items unavailable');
@@ -246,41 +249,53 @@ class RadarApi {
     return (fetched: fetched, stories: result.stories);
   });
 
-  Future<({RadarEdition edition, bool partial})> search(String term) =>
-      _using((client) async {
-        final fetched = DateTime.now().toUtc();
-        final response = await _json(
-          client,
-          Uri.https('hn.algolia.com', '/api/v1/search', {
-            'query': term,
-            'tags': 'story',
-            'numericFilters': 'num_comments>1',
-            'hitsPerPage': '12',
-            'attributesToRetrieve': 'objectID',
-            'attributesToHighlight': '',
-          }),
-        );
-        if (response is! Map || response['hits'] is! List)
-          throw const FormatException('HN search results');
-        final ids = (response['hits'] as List)
-            .whereType<Map>()
-            .map((h) => int.tryParse(h['objectID'].toString()))
-            .whereType<int>()
-            .where((i) => i > 0)
-            .toSet()
-            .take(12)
-            .toList();
-        final result = await _stories(client, ids, 12, allowPartial: true);
-        return (
-          edition: (
-            fetched: fetched,
-            stories: result.stories
-                .where((s) => (s.comments ?? s.kids.length) >= 2)
-                .toList(),
-          ),
-          partial: result.partial,
-        );
-      });
+  Future<({RadarEdition edition, bool partial})> search(String term) => _using((
+    client,
+  ) async {
+    final fetched = DateTime.now().toUtc();
+    final response = await _json(
+      client,
+      Uri.https('hn.algolia.com', '/api/v1/search', {
+        'query': term,
+        'tags': 'story',
+        'numericFilters': 'num_comments>1',
+        'queryType': 'prefixNone',
+        'typoTolerance': 'false',
+        'hitsPerPage': '48',
+        'attributesToRetrieve': 'objectID,title,url',
+        'attributesToSnippet': 'story_text:40',
+        'attributesToHighlight': 'objectID',
+      }),
+    );
+    if (response is! Map || response['hits'] is! List)
+      throw const FormatException('HN search results');
+    final ids = <int>{};
+    for (final hit in (response['hits'] as List).whereType<Map>()) {
+      final id = int.tryParse(hit['objectID'].toString());
+      if (id == null || id < 1 || hit['title'] is! String) continue;
+      final title = _headline(hit['title']);
+      final host = _article(hit['url'])?.host ?? '';
+      final snippet = hit['_snippetResult'];
+      final field = snippet is Map ? snippet['story_text'] : null;
+      final text = field is Map && field['value'] is String
+          ? _plainText(field['value'])
+          : '';
+      if (matchesKeyword('$title $host $text', term)) ids.add(id);
+      if (ids.length == 24) break;
+    }
+    final result = await _stories(
+      client,
+      ids.toList(),
+      12,
+      allowPartial: true,
+      accept: (story) =>
+          (story.comments ?? story.kids.length) >= 2 && story.matchesTerm(term),
+    );
+    return (
+      edition: (fetched: fetched, stories: result.stories),
+      partial: result.partial,
+    );
+  });
 
   Future<List<RadarComment>> comments(RadarStory story) => _using((
     client,
@@ -370,10 +385,9 @@ class RadarCache {
 
 bool radarMatches(RadarStory story, Set<String> interests) {
   final tags = story.tags;
-  final text = '${story.title} ${story.domain} ${story.text}';
   return interests.any(
     (term) => term.startsWith('@')
-        ? matchesKeyword(text, term.substring(1))
+        ? story.matchesTerm(term.substring(1))
         : tags.contains(term),
   );
 }

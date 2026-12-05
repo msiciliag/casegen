@@ -146,7 +146,7 @@ class _RadarScreenState extends State<RadarScreen> {
     final current = searchingView ? matches : edition;
     final all = current?.stories ?? const <RadarStory>[];
     final selected = searchingView
-        ? all
+        ? all.where((story) => story.matchesTerm(term)).toList()
         : radarSelection(
             all,
             widget.interests,

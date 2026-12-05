@@ -276,6 +276,50 @@ void main() {
     },
   );
 
+  test(
+    'keyword search prefilters candidates, then checks the authoritative story',
+    () async {
+      final lookedUp = <int>[];
+      final api = RadarApi(
+        createClient: () => MockClient((req) async {
+          if (req.url.host == 'hn.algolia.com') {
+            expect(req.url.queryParameters['queryType'], 'prefixNone');
+            expect(req.url.queryParameters['typoTolerance'], 'false');
+            return http.Response(
+              jsonEncode({
+                'hits': [
+                  for (var i = 1; i < 17; i++)
+                    {'objectID': '$i', 'title': 'Ian Murdock'},
+                  for (var i = 20; i < 44; i++)
+                    {'objectID': '$i', 'title': 'IA research'},
+                  {
+                    'objectID': '90',
+                    'title': 'IA outside the hydration budget',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          final id = int.parse(req.url.pathSegments.last.split('.').first);
+          lookedUp.add(id);
+          return http.Response(
+            jsonEncode({
+              ...story(id, title: 'Archived story', kids: [200, 201]),
+              if (id == 38) 'text': 'A paper on <i>IA</i>.',
+              if (id == 39) 'url': 'https://ia.example.org/paper',
+            }),
+            200,
+          );
+        }),
+      );
+      final result = await api.search('ia');
+      expect(lookedUp, unorderedEquals(List.generate(24, (i) => i + 20)));
+      expect(result.edition.stories.map((story) => story.id), [38, 39]);
+      expect(result.partial, isFalse);
+    },
+  );
+
   testWidgets(
     'offline cached stories can be read, and an unavailable discussion cannot start a game',
     (t) async {
@@ -399,8 +443,14 @@ void main() {
             if (status != 200) return http.Response('', status);
             payload = {
               'hits': [
-                {'objectID': partial ? '71' : '60'},
-                {'objectID': '61'},
+                {'objectID': partial ? '71' : '60', 'title': 'A Nintendo game'},
+                {
+                  'objectID': '61',
+                  'title': 'Console',
+                  '_snippetResult': {
+                    'story_text': {'value': 'The <em>Nintendo</em> release'},
+                  },
+                },
               ],
             };
           } else {
@@ -425,7 +475,7 @@ void main() {
             body: ListView(
               children: [
                 RadarScreen(
-                  interests: const {'@nintendo'},
+                  interests: const {'@nintendo', '@flutter'},
                   offTopic: false,
                   api: api,
                   cache: cache,
@@ -459,10 +509,22 @@ void main() {
         60,
         61,
       ]);
+      // Older versions cached prefix hits and other irrelevant search results.
+      final saved = cache.searches['query:nintendo']!;
+      cache.searches['query:nintendo'] = (
+        fetched: saved.fetched,
+        stories: [
+          ...saved.stories,
+          RadarStory.parse(story(200, title: 'A new Flutter release'))!,
+          RadarStory.parse(story(201, title: 'NintendoLand festival'))!,
+        ],
+      );
       status = 503;
       await t.tap(button);
       await t.pumpAndSettle();
       expect(find.text('Nintendo story 60'), findsOneWidget);
+      expect(find.text('A new Flutter release'), findsNothing);
+      expect(find.text('NintendoLand festival'), findsNothing);
       expect(find.text('Reintentar'), findsOneWidget);
       expect(cache.value!.stories.single.id, 10);
       expect(searches, 3);

@@ -499,13 +499,38 @@ class _RoundPlayerState extends State<RoundPlayer> {
         (p.locked
             ? p.replyTo != null && reply.text.trim().isNotEmpty
             : p.pick != null && argument.text.trim().isNotEmpty);
-    final action = p.complete
-        ? widget.hasNext
-              ? tr('Siguiente reto', 'Next challenge')
-              : tr('Volver', 'Go back')
-        : p.locked
-        ? tr('Guardar mi réplica', 'Save my reply')
-        : tr('Contrastar mi defensa', 'Compare my defense');
+    final hasAnswerDraft =
+        p.complete && canWriteDebate && debate.text.trim().isNotEmpty;
+    final canContinueDebate =
+        hasAnswerDraft &&
+        connection != null &&
+        !loadingConnection &&
+        p.debateTurns.where((t) => t.role == 'assistant').length < 3;
+    String action;
+    IconData actionIcon;
+    Future<void> Function() perform;
+    if (p.complete && failed) {
+      action = tr('Reintentar solo el guardado', 'Retry saving locally');
+      actionIcon = Icons.save_outlined;
+      perform = () => edit(progress);
+    } else if (hasAnswerDraft) {
+      action = canContinueDebate
+          ? tr('Responder y pedir otro turno', 'Reply and request another turn')
+          : tr('Guardar mi respuesta', 'Save my response');
+      actionIcon = canContinueDebate ? Icons.forum_outlined : Icons.check;
+      perform = canContinueDebate ? askDebate : saveLocalReply;
+    } else {
+      action = p.complete
+          ? widget.hasNext
+                ? tr('Siguiente reto', 'Next challenge')
+                : tr('Volver', 'Go back')
+          : p.locked
+          ? tr('Guardar mi réplica', 'Save my reply')
+          : tr('Contrastar mi defensa', 'Compare my defense');
+      actionIcon = p.locked && !p.complete ? Icons.check : Icons.arrow_forward;
+      perform = advance;
+    }
+    final offerLocalSave = canContinueDebate && !failed;
 
     return PopScope(
       canPop: !dirty && !busy && !answering,
@@ -586,45 +611,86 @@ class _RoundPlayerState extends State<RoundPlayer> {
                           style: _label,
                         ),
                       ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: ready && !busy ? () => advance() : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _orange,
-                          foregroundColor: _ink,
-                          disabledBackgroundColor: const Color(0xFFE0DDD3),
-                          disabledForegroundColor: _muted,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 15,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                action,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                    if (offerLocalSave)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            tr(
+                              'IA · ${connection!.url.authority}',
+                              'AI · ${connection!.url.authority}',
                             ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              p.locked && !p.complete
-                                  ? Icons.check
-                                  : Icons.arrow_forward,
-                              size: 20,
-                            ),
-                          ],
+                            style: _label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton(
+                            onPressed: ready && !busy ? perform : null,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _orange,
+                              foregroundColor: _ink,
+                              disabledBackgroundColor: const Color(0xFFE0DDD3),
+                              disabledForegroundColor: _muted,
+                              minimumSize: const Size(48, 48),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: offerLocalSave ? 12 : 20,
+                                vertical: 15,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    action,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(actionIcon, size: 20),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (offerLocalSave) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: busy || answering
+                                  ? null
+                                  : saveLocalReply,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _ink,
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                              ),
+                              child: Text(
+                                tr('Solo guardar', 'Just save'),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
@@ -746,8 +812,6 @@ class _RoundPlayerState extends State<RoundPlayer> {
                         message: debateError,
                         onConfigure: configureDebate,
                         onAsk: askDebate,
-                        onSaveReply: saveLocalReply,
-                        onRetrySave: () => edit(progress),
                         onChanged: (_) => edit(snapshot()),
                       ),
                       const SizedBox(height: 16),
